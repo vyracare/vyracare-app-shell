@@ -14,7 +14,8 @@ const shared = {
 module.exports = {
   output: {
     uniqueName: "vyracare-app-shell",
-    publicPath: "auto",
+    // The development styles bundle is a classic script and cannot use import.meta.
+    publicPath: "/",
     module: false,
     environment: {
       module: false,
