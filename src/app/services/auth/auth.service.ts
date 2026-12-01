@@ -17,8 +17,25 @@ export class AuthService {
     return this.http.post(`${this.apiUrl}/login`, credentials);
   }
 
-  register(data: { fullName?: string; email: string; password: string }): Observable<any> {
+  register(data: {
+    fullName?: string;
+    email: string;
+    password: string;
+    organization: { legalName: string; tradeName?: string; document?: string };
+  }): Observable<any> {
     return this.http.post(`${this.apiUrl}/register`, data);
+  }
+
+  createOrganization(data: { legalName: string; tradeName?: string; document?: string }): Observable<any> {
+    return this.http.post(`${this.apiUrl}/organization`, data);
+  }
+
+  hasTenantContext(token = this.getToken()): boolean {
+    if (!token) return false;
+    const payload = this.readJwtPayload(token);
+    return typeof payload?.['tenant_id'] === 'string'
+      && typeof payload?.['membership_id'] === 'string'
+      && typeof payload?.['tenant_role'] === 'string';
   }
 
   checkFirstAccess(email: string): Observable<{ exists: boolean; canSetPassword: boolean }> {
@@ -87,6 +104,46 @@ export class AuthService {
     return this.buildInitials(this.getUserDisplayName());
   }
 
+  /** Returns the access level issued by the authentication API for the current session. */
+  getUserAccessLevel(): string {
+    const payload = this.getJwtPayload();
+    const accessLevel = payload?.['access_level']
+      ?? payload?.['role']
+      ?? payload?.['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'];
+
+    if (typeof accessLevel === 'string' && accessLevel.trim()) {
+      return accessLevel.trim();
+    }
+
+    return 'Perfil nao informado';
+  }
+
+  /** Returns a normalized custom claim from the current access token. */
+  getClaim(name: string): string {
+    const value = this.getJwtPayload()?.[name];
+    return typeof value === 'string' ? value.trim() : '';
+  }
+
+  /** Financial read access shared by navigation and route guards. */
+  hasFinanceReadAccess(): boolean {
+    const tenantRole = this.getClaim('tenant_role');
+    const accessLevel = this.getClaim('access_level');
+    const jobRole = this.getClaim('job_role');
+    return this.isOneOf(tenantRole, 'Owner', 'Administrator', 'Proprietario', 'Administrador')
+      || this.isOneOf(accessLevel, 'Administrador', 'Gestor')
+      || this.isOneOf(jobRole, 'Financeiro');
+  }
+
+  /** Financial mutation access; a Financeiro/Leitura user remains read-only. */
+  hasFinanceManageAccess(): boolean {
+    const tenantRole = this.getClaim('tenant_role');
+    const accessLevel = this.getClaim('access_level');
+    const jobRole = this.getClaim('job_role');
+    return this.isOneOf(tenantRole, 'Owner', 'Administrator', 'Proprietario', 'Administrador')
+      || this.isOneOf(accessLevel, 'Administrador')
+      || (this.isOneOf(jobRole, 'Financeiro') && this.isOneOf(accessLevel, 'Gestor', 'Operacional'));
+  }
+
   isAuthenticated(): boolean {
     const token = this.getToken();
     if (!token) return false;
@@ -123,5 +180,9 @@ export class AuthService {
     }
 
     return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
+
+  private isOneOf(value: string, ...candidates: string[]): boolean {
+    return candidates.some((candidate) => candidate.localeCompare(value, undefined, { sensitivity: 'accent' }) === 0);
   }
 }

@@ -1,12 +1,34 @@
 import { Routes } from '@angular/router';
 import { loadRemoteModule } from '@angular-architects/module-federation';
 import { AuthGuard } from './guards/auth.guard';
+import { FinanceGuard } from './guards/finance.guard';
 import { LoginComponent } from './pages/login/login.component';
 import { RegisterComponent } from './pages/register/register.component';
 import { FirstAccessComponent } from './pages/first-access/first-access.component';
 import { ForgotPasswordComponent } from './pages/forgot-password/forgot-password.component';
 import { ErrorComponent } from './pages/error/error.component';
 import { environment } from '../environments/environments';
+import { SearchResultsComponent } from './pages/search-results/search-results.component';
+import { CompanyOnboardingComponent } from './pages/company-onboarding/company-onboarding.component';
+import { NotificationsComponent } from './pages/notifications/notifications.component';
+
+const financeRoutes: Routes = environment.financeRemoteEntry
+  ? [{
+      path: 'financeiro',
+      canActivate: [AuthGuard, FinanceGuard],
+      loadChildren: () =>
+        loadRemoteModule({
+          type: 'module',
+          remoteEntry: environment.financeRemoteEntry,
+          exposedModule: './Routes'
+        })
+          .then((m) => m.ROUTES ?? m.routes ?? [])
+          .catch((err) => {
+            console.error('Nao foi possivel carregar o financeiro', err);
+            return [{ path: '**', component: ErrorComponent }];
+          })
+    }]
+  : [];
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
@@ -14,19 +36,23 @@ export const routes: Routes = [
   { path: 'register', component: RegisterComponent },
   { path: 'first-access', component: FirstAccessComponent },
   { path: 'forgot-password', component: ForgotPasswordComponent },
+  { path: 'onboarding/empresa', component: CompanyOnboardingComponent, canActivate: [AuthGuard] },
+  { path: 'busca', component: SearchResultsComponent, canActivate: [AuthGuard] },
+  { path: 'notificacoes', component: NotificationsComponent, canActivate: [AuthGuard] },
+  ...financeRoutes,
   {
     path: 'dashboard',
     canActivate: [AuthGuard],
-    loadComponent: () =>
+    loadChildren: () =>
       loadRemoteModule({
         type: 'module',
         remoteEntry: environment.dashboardRemoteEntry,
-        exposedModule: './App'
+        exposedModule: './Routes'
       })
-        .then((m) => m.App)
+        .then((m) => m.ROUTES ?? m.routes ?? [])
         .catch((err) => {
           console.error('Nao foi possivel carregar o dashboard remoto', err);
-          return ErrorComponent;
+          return [{ path: '**', component: ErrorComponent }];
         })
   },
   {
@@ -41,11 +67,11 @@ export const routes: Routes = [
         .then((m) => m.ROUTES ?? m.routes ?? [])
         .catch((err) => {
           console.error('Nao foi possivel carregar o cadastro de funcionarios', err);
-          return [ { path: '', component: ErrorComponent } ];
+          return [{ path: '**', component: ErrorComponent }];
         })
   },
   {
-    path: 'cadastro/pacientes',
+    path: 'pacientes',
     canActivate: [AuthGuard],
     loadChildren: () =>
       loadRemoteModule({
@@ -55,10 +81,11 @@ export const routes: Routes = [
       })
         .then((m) => m.ROUTES ?? m.routes ?? [])
         .catch((err) => {
-          console.error('Nao foi possivel carregar o cadastro de pacientes', err);
-          return [ { path: '', component: ErrorComponent } ];
+          console.error('Nao foi possivel carregar pacientes', err);
+          return [{ path: '**', component: ErrorComponent }];
         })
   },
+  { path: 'cadastro/pacientes', pathMatch: 'full', redirectTo: 'pacientes/cadastro' },
   {
     path: 'cadastro/procedimentos',
     canActivate: [AuthGuard],
@@ -71,7 +98,7 @@ export const routes: Routes = [
         .then((m) => m.ROUTES ?? m.routes ?? [])
         .catch((err) => {
           console.error('Nao foi possivel carregar o cadastro de procedimentos', err);
-          return [ { path: '', component: ErrorComponent } ];
+          return [{ path: '**', component: ErrorComponent }];
         })
   }
 ];
