@@ -69,4 +69,3 @@ export class CompanyOnboardingComponent {
     this.auth.logout();
   }
 }
-
