@@ -4,13 +4,16 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { environment } from '../../../environments/environments';
 import { NotificationCenterService } from './notification-center.service';
+import { AuthService } from '../auth/auth.service';
 
 describe('NotificationCenterService', () => {
   let service: NotificationCenterService;
   let http: HttpTestingController;
+  const auth = { hasFinanceReadAccess: jest.fn() };
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(withXhr()), provideHttpClientTesting()] });
+    auth.hasFinanceReadAccess.mockReturnValue(true);
+    TestBed.configureTestingModule({ providers: [provideHttpClient(withXhr()), provideHttpClientTesting(), { provide: AuthService, useValue: auth }] });
     service = TestBed.inject(NotificationCenterService);
     http = TestBed.inject(HttpTestingController);
   });
@@ -31,6 +34,13 @@ describe('NotificationCenterService', () => {
     expect(service.items().map(item => item.id)).toEqual(['finance:invoice-1', 'appointment:appointment-1']);
   });
 
+  it('does not request finance notifications without finance access', () => {
+    auth.hasFinanceReadAccess.mockReturnValue(false);
+    service.refresh();
+    http.expectOne(`${environment.appointmentsApiUrl}/notifications/unread`).flush([]);
+    http.expectNone(`${environment.financeApiUrl}/notifications/unread`);
+    expect(service.items()).toEqual([]);
+  });
   it('should remove an item after its source confirms it as read', () => {
     const item = {
       id: 'finance:invoice-1', source: 'finance' as const, sourceId: 'invoice-1', title: 'Boleto',
