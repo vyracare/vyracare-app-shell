@@ -4,6 +4,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { catchError, forkJoin, map, Observable, of, Subscription, switchMap, tap, timer } from 'rxjs';
 
 import { environment } from '../../../environments/environments';
+import { AuthService } from '../auth/auth.service';
 import {
   AppointmentNotificationApiResponse,
   FinanceNotificationApiResponse,
@@ -18,6 +19,7 @@ export class NotificationCenterService {
 
   constructor(
     private readonly http: HttpClient,
+    private readonly auth: AuthService,
     @Inject(PLATFORM_ID) private readonly platformId: object
   ) {}
 
@@ -81,7 +83,7 @@ export class NotificationCenterService {
   }
 
   private loadFinance(): Observable<ShellNotification[]> {
-    if (!environment.financeApiUrl) return of([]);
+    if (!environment.financeApiUrl || !this.auth.hasFinanceReadAccess()) return of([]);
     return this.http
       .get<FinanceNotificationApiResponse[]>(`${environment.financeApiUrl}/notifications/unread`)
       .pipe(
