@@ -51,6 +51,8 @@ export class VcInputComponent implements ControlValueAccessor {
   @Input() id = '';
   @Input() label = '';
   @Input() placeholder = '';
+  @Input() autocomplete = '';
+  @Input() required = false;
   @Input() type = 'text';
   @Input() mask = '';
   @Input() error = '';
@@ -133,12 +135,26 @@ export class VcNavbarComponent {
   @Input() profileName = '';
   @Input() profileRole = '';
   @Input() profileInitials = '';
+  @Input() profileImageUrl = '';
   @Input() profileActions: unknown[] = [];
   @Output() searchChange = new EventEmitter<string>();
   @Output() searchSubmitted = new EventEmitter<string>();
   @Output() searchSuggestionSelected = new EventEmitter<{ id: string; label: string; description?: string; icon?: string }>();
   @Output() logoClicked = new EventEmitter<void>();
   @Output() profileActionSelected = new EventEmitter<unknown>();
+}
+
+@Component({ selector: 'vc-avatar', standalone: true, template: '' })
+export class VcAvatarComponent {
+  @Input() imageUrl = '';
+  @Input() initials = '';
+}
+
+@Component({ selector: 'vc-image-picker', standalone: true, template: '' })
+export class VcImagePickerComponent {
+  @Input() inputId = '';
+  @Input() label = '';
+  @Output() selected = new EventEmitter<File | null>();
 }
 
 @Component({

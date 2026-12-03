@@ -1,0 +1,20 @@
+<section class="profile">
+  <h1>Meu perfil</h1>
+  <section class="card" aria-labelledby="photo-title">
+    <h2 id="photo-title">Foto de perfil</h2>
+    <vc-avatar [imageUrl]="auth.profilePhoto()" [initials]="auth.getUserInitials()"></vc-avatar>
+    <vc-image-picker inputId="profile-photo" label="Escolher foto" (selected)="select($event)"></vc-image-picker>
+    <vc-button [disabled]="!selected" [loading]="savingPhoto()" (click)="savePhoto()">Salvar foto</vc-button>
+    <p role="status">{{ photoMessage() }}</p>
+  </section>
+  <section class="card" aria-labelledby="password-title">
+    <h2 id="password-title">Alterar senha</h2>
+    <form (ngSubmit)="changePassword()">
+      <vc-input [id]="'current-password'" name="currentPassword" label="Senha atual" type="password" autocomplete="current-password" [(ngModel)]="currentPassword" [required]="true"></vc-input>
+      <vc-input [id]="'new-password'" name="newPassword" label="Nova senha" type="password" autocomplete="new-password" [(ngModel)]="newPassword" [required]="true"></vc-input>
+      <vc-input [id]="'confirm-password'" name="confirmation" label="Confirmar nova senha" type="password" autocomplete="new-password" [(ngModel)]="confirmation" [required]="true"></vc-input>
+      <vc-button type="submit" [loading]="savingPassword()">Alterar senha</vc-button>
+    </form>
+    <p role="status">{{ passwordMessage() }}</p>
+  </section>
+</section>
