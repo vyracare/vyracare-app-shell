@@ -15,7 +15,45 @@
       "prefix": "app",
       "architect": {
         "build": {
-          "builder": "@angular-builders/custom-webpack:browser",
+          "builder": "@angular-architects/native-federation:build",
+          "options": {
+            "cacheExternalArtifacts": true,
+            "tsConfig": "tsconfig.federation.json"
+          },
+          "configurations": {
+            "production": {
+              "target": "vyracare-app-shell:esbuild:production"
+            },
+            "development": {
+              "target": "vyracare-app-shell:esbuild:development",
+              "dev": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular-architects/native-federation:build",
+          "options": {
+            "target": "vyracare-app-shell:serve-original:development",
+            "tsConfig": "tsconfig.federation.json",
+            "rebuildDelay": 500,
+            "cacheExternalArtifacts": true,
+            "dev": true,
+            "devServer": true,
+            "port": 0
+          }
+        },
+        "extract-i18n": {
+          "builder": "@angular/build:extract-i18n"
+        },
+        "test": {
+          "builder": "@angular-devkit/build-angular:jest",
+          "options": {
+            "tsConfig": "tsconfig.spec.json"
+          }
+        },
+        "esbuild": {
+          "builder": "@angular/build:application",
           "options": {
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
@@ -34,14 +72,13 @@
             "allowedCommonJsDependencies": [
               "@angular-architects/module-federation"
             ],
-            "main": "src/main.ts",
             "outputPath": "dist/vyracare-app-shell",
             "index": "src/index.html",
-            "commonChunk": false,
             "extractLicenses": false,
-            "customWebpackConfig": {
-              "path": "webpack.config.js"
-            }
+            "polyfills": [
+              "es-module-shims"
+            ],
+            "browser": "src/main.ts"
           },
           "configurations": {
             "production": {
@@ -63,10 +100,7 @@
                   "maximumError": "8kB"
                 }
               ],
-              "outputHashing": "all",
-              "customWebpackConfig": {
-                "path": "webpack.prod.config.js"
-              }
+              "outputHashing": "all"
             },
             "hml": {
               "fileReplacements": [
@@ -87,10 +121,7 @@
                   "maximumError": "8kB"
                 }
               ],
-              "outputHashing": "all",
-              "customWebpackConfig": {
-                "path": "webpack.prod.config.js"
-              }
+              "outputHashing": "all"
             },
             "dev": {
               "fileReplacements": [
@@ -111,10 +142,7 @@
                   "maximumError": "8kB"
                 }
               ],
-              "outputHashing": "all",
-              "customWebpackConfig": {
-                "path": "webpack.prod.config.js"
-              }
+              "outputHashing": "all"
             },
             "development": {
               "optimization": false,
@@ -124,29 +152,20 @@
           },
           "defaultConfiguration": "production"
         },
-        "serve": {
+        "serve-original": {
           "builder": "@angular-builders/custom-webpack:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "vyracare-app-shell:build:production"
+              "buildTarget": "vyracare-app-shell:esbuild:production"
             },
             "development": {
-              "buildTarget": "vyracare-app-shell:build:development"
+              "buildTarget": "vyracare-app-shell:esbuild:development"
             }
           },
           "defaultConfiguration": "development",
           "options": {
-            "port": 4200,
+            "port": 4300,
             "publicHost": "http://localhost:4200"
-          }
-        },
-        "extract-i18n": {
-          "builder": "@angular/build:extract-i18n"
-        },
-        "test": {
-          "builder": "@angular-devkit/build-angular:jest",
-          "options": {
-            "tsConfig": "tsconfig.spec.json"
           }
         }
       }

@@ -1,4 +1,4 @@
-const { pathsToModuleNameMapper } = require('ts-jest');
+﻿const { pathsToModuleNameMapper } = require('ts-jest');
 const { compilerOptions } = require('./tsconfig');
 
 module.exports = {
@@ -23,7 +23,9 @@ module.exports = {
     ...pathsToModuleNameMapper(compilerOptions.paths || {}, {
       prefix: '<rootDir>/'
     }),
-    '^@vyracare/design-system$': '<rootDir>/src/test/design-system.mock.ts'
+    '^@vyracare/design-system$': '<rootDir>/src/test/design-system.mock.ts',
+    '^@angular-architects/native-federation$': '<rootDir>/src/test/federation.mock.ts',
+    '^\\.\\./legacy-pilot$': '<rootDir>/src/test/federation.mock.ts'
   },
   collectCoverage: true,
   collectCoverageFrom: [

@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
-import { loadRemoteModule } from '@angular-architects/module-federation';
+import { loadLegacyRemote as loadRemoteModule } from '../legacy-pilot';
+import { loadRemoteModule as loadNativeRemoteModule } from '@angular-architects/native-federation';
 import { AuthGuard } from './guards/auth.guard';
 import { FinanceGuard } from './guards/finance.guard';
 import { TenantContextGuard } from './guards/tenant-context.guard';
@@ -47,11 +48,7 @@ export const routes: Routes = [
     path: 'dashboard',
     canActivate: [AuthGuard],
     loadChildren: () =>
-      loadRemoteModule({
-        type: 'module',
-        remoteEntry: environment.dashboardRemoteEntry,
-        exposedModule: './Routes'
-      })
+      loadNativeRemoteModule('vyracare-app-dashboard-mfe', './Routes')
         .then((m) => m.ROUTES ?? m.routes ?? [])
         .catch((err) => {
           console.error('Nao foi possivel carregar o dashboard remoto', err);
