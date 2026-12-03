@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { loadRemoteModule } from '@angular-architects/module-federation';
 import { AuthGuard } from './guards/auth.guard';
 import { FinanceGuard } from './guards/finance.guard';
+import { TenantContextGuard } from './guards/tenant-context.guard';
 import { LoginComponent } from './pages/login/login.component';
 import { RegisterComponent } from './pages/register/register.component';
 import { FirstAccessComponent } from './pages/first-access/first-access.component';
@@ -40,7 +41,7 @@ export const routes: Routes = [
   { path: 'onboarding/empresa', component: CompanyOnboardingComponent, canActivate: [AuthGuard] },
   { path: 'busca', component: SearchResultsComponent, canActivate: [AuthGuard] },
   { path: 'notificacoes', component: NotificationsComponent, canActivate: [AuthGuard] },
-  { path: 'meu-perfil', component: ProfileComponent, canActivate: [AuthGuard] },
+  { path: 'meu-perfil', component: ProfileComponent, canActivate: [AuthGuard, TenantContextGuard] },
   ...financeRoutes,
   {
     path: 'dashboard',

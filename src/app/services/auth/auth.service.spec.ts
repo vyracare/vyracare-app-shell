@@ -63,6 +63,16 @@ describe('AuthService', () => {
     expect(service.profilePhoto()).toBe('');
   });
 
+  it('does not let an older profile request overwrite a saved photo', () => {
+    service.saveToken(createTokenWithPayload({ tenant_id: 'a', membership_id: 'a', tenant_role: 'Member' }));
+    service.loadOwnProfile();
+    const previous = httpMock.expectOne(`${environment.apiUrl}/me`);
+    service.saveOwnPhoto('image/png', 'AA==').subscribe(result => service.profilePhoto.set(result.photo));
+    httpMock.expectOne(`${environment.apiUrl}/me/photo`).flush({ photo: 'new-photo' });
+    previous.flush({ photo: 'old-photo' });
+    expect(service.profilePhoto()).toBe('new-photo');
+  });
+
   it('retains the current photo when the same token is saved again', () => {
     service.saveToken('same-token');
     service.profilePhoto.set('photo');

@@ -33,7 +33,13 @@ export class ProfileComponent {
       if (token !== this.auth.getToken()) { this.savingPhoto.set(false); return; }
       const base64 = String(reader.result).split(',')[1];
       this.auth.saveOwnPhoto(file.type, base64).subscribe({
-        next: result => { if (token === this.auth.getToken()) this.auth.profilePhoto.set(result.photo); this.selected = null; this.savingPhoto.set(false); this.photoMessage.set('Foto atualizada.'); },
+        next: result => {
+          this.savingPhoto.set(false);
+          if (token !== this.auth.getToken()) return;
+          this.auth.profilePhoto.set(result.photo);
+          if (this.selected === file) this.selected = null;
+          this.photoMessage.set('Foto atualizada.');
+        },
         error: () => { this.savingPhoto.set(false); this.photoMessage.set('Não foi possível salvar a imagem. Confira o arquivo e tente novamente.'); }
       });
     };
