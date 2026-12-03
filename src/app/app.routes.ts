@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { loadRemoteModule } from '@angular-architects/module-federation';
 import { AuthGuard } from './guards/auth.guard';
 import { FinanceGuard } from './guards/finance.guard';
+import { TenantContextGuard } from './guards/tenant-context.guard';
 import { LoginComponent } from './pages/login/login.component';
 import { RegisterComponent } from './pages/register/register.component';
 import { FirstAccessComponent } from './pages/first-access/first-access.component';
@@ -11,6 +12,7 @@ import { environment } from '../environments/environments';
 import { SearchResultsComponent } from './pages/search-results/search-results.component';
 import { CompanyOnboardingComponent } from './pages/company-onboarding/company-onboarding.component';
 import { NotificationsComponent } from './pages/notifications/notifications.component';
+import { ProfileComponent } from './pages/profile/profile.component';
 
 const financeRoutes: Routes = environment.financeRemoteEntry
   ? [{
@@ -39,6 +41,7 @@ export const routes: Routes = [
   { path: 'onboarding/empresa', component: CompanyOnboardingComponent, canActivate: [AuthGuard] },
   { path: 'busca', component: SearchResultsComponent, canActivate: [AuthGuard] },
   { path: 'notificacoes', component: NotificationsComponent, canActivate: [AuthGuard] },
+  { path: 'meu-perfil', component: ProfileComponent, canActivate: [AuthGuard, TenantContextGuard] },
   ...financeRoutes,
   {
     path: 'dashboard',
