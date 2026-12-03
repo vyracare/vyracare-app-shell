@@ -15,6 +15,15 @@ describe('ProfileComponent', () => {
     await TestBed.configureTestingModule({ imports: [ProfileComponent], providers: [provideZonelessChangeDetection(), { provide: AuthService, useValue: auth }] }).compileComponents();
   });
 
+  it('associates each password label with a unique native field', () => {
+    const fixture = TestBed.createComponent(ProfileComponent);
+    fixture.detectChanges();
+    for (const id of ['current-password', 'new-password', 'confirm-password']) {
+      expect(fixture.nativeElement.querySelectorAll(`#${id}`).length).toBe(1);
+      expect(fixture.nativeElement.querySelector(`label[for="${id}"]`)).not.toBeNull();
+    }
+  });
+
   it('validates confirmation before sending a password and clears fields on success', () => {
     const fixture = TestBed.createComponent(ProfileComponent);
     fixture.detectChanges();
