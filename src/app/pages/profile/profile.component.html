@@ -2,10 +2,12 @@
   <h1>Meu perfil</h1>
   <section class="card" aria-labelledby="photo-title">
     <h2 id="photo-title">Foto de perfil</h2>
-    <vc-avatar [imageUrl]="auth.profilePhoto()" [initials]="auth.getUserInitials()"></vc-avatar>
-    <vc-image-picker inputId="profile-photo" label="Escolher foto" (selected)="select($event)"></vc-image-picker>
-    <vc-button [disabled]="!selected" [loading]="savingPhoto()" (click)="savePhoto()">Salvar foto</vc-button>
-    <p role="status">{{ photoMessage() }}</p>
+    <p class="card__description">Escolha uma imagem para identificar seu perfil.</p>
+    <vc-image-picker inputId="profile-photo" label="Escolher foto" previewLabel="Sua foto" [imageUrl]="auth.profilePhoto()" [initials]="auth.getUserInitials()" (selected)="select($event)"></vc-image-picker>
+    <div class="photo-actions">
+      <p role="status">{{ photoMessage() }}</p>
+      <vc-button [disabled]="!selected" [loading]="savingPhoto()" (click)="savePhoto()">Salvar foto</vc-button>
+    </div>
   </section>
   <section class="card" aria-labelledby="password-title">
     <h2 id="password-title">Alterar senha</h2>

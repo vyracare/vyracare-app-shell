@@ -154,6 +154,9 @@ export class VcAvatarComponent {
 export class VcImagePickerComponent {
   @Input() inputId = '';
   @Input() label = '';
+  @Input() previewLabel = '';
+  @Input() imageUrl = '';
+  @Input() initials = '';
   @Output() selected = new EventEmitter<File | null>();
 }
 
