@@ -46,6 +46,14 @@ describe('resolveDashboardRelease', () => {
     globalThis.fetch = jest.fn().mockReturnValue(new Promise(() => {}));
     await expect(resolveDashboardRelease({ ...base, timeoutMs: 5 })).rejects.toThrow('Tempo limite');
   });
+  it.each(['dev', 'hml', 'production'] as const)('uses only the configured %s pointer and release', async environment => {
+    const scopedEntry = entry.replace('/dev/', '/' + environment + '/');
+    respond({ nativeEntry: scopedEntry });
+    expect(await resolveDashboardRelease({ ...base, environment, pointerUrl: origin + '/pointers/' + environment + '/current.json' })).toBe(scopedEntry);
+    const wrongEnvironment = environment === 'dev' ? 'hml' : 'dev';
+    respond({ nativeEntry: entry.replace('/dev/', '/' + wrongEnvironment + '/') });
+    await expect(resolveDashboardRelease({ ...base, environment, pointerUrl: origin + '/pointers/' + environment + '/current.json' })).rejects.toThrow();
+  });
   it('only permits local HTTP when explicitly enabled', async () => {
     const local = 'http://localhost:4301';
     respond({ nativeEntry: entry.replace(origin, local) });
