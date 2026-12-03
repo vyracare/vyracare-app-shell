@@ -1,9 +1,14 @@
-﻿const assert=require('node:assert/strict');
+const assert=require('node:assert/strict');
 const {chromium}=require('playwright-core');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
  try{
   const context=await browser.newContext({viewport:{width:375,height:812}});
+  await context.route('**/*',route=>{
+   const url=new URL(route.request().url());
+   if(['127.0.0.1','localhost'].includes(url.hostname) && ['4300','4301','4303'].includes(url.port)) return route.continue();
+   return route.abort();
+  });
   const payload=Buffer.from(JSON.stringify({exp:Math.floor(Date.now()/1000)+3600,tenant_id:'synthetic',membership_id:'synthetic',tenant_role:'Owner'})).toString('base64url');
   await context.addInitScript(token=>localStorage.setItem('jwtToken',token),`e30.${payload}.test`);
   await context.route('http://localhost:4303/**',route=>route.abort());

@@ -4,6 +4,11 @@ const {chromium}=require('playwright-core');
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
  try {
   const context=await browser.newContext({viewport:{width:375,height:812},isMobile:true});
+  await context.route('**/*',route=>{
+   const url=new URL(route.request().url());
+   if(['127.0.0.1','localhost'].includes(url.hostname) && ['4300','4301','4303'].includes(url.port)) return route.continue();
+   return route.abort();
+  });
   const payload=Buffer.from(JSON.stringify({exp:Math.floor(Date.now()/1000)+3600,tenant_id:'synthetic',membership_id:'synthetic',tenant_role:'Owner',name:'Teste local'})).toString('base64url');
   await context.addInitScript(t=>localStorage.setItem('jwtToken',t),`e30.${payload}.test`);
   let saved=null,profileLoaded=false;
