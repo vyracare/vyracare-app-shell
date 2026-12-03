@@ -1,4 +1,8 @@
 export const environment = {
+  dashboardReleasePointerUrl: '',
+  dashboardReleaseOrigin: '',
+  dashboardReleaseEnvironment: 'hml' as const,
+  dashboardReleaseAllowLocalHttp: false,
   dashboardNativeRemoteEntry: '',
   production: true,
   dashboardRemoteEntry: 'https://d35rxv8ljd0ck6.cloudfront.net/remoteEntry.js',

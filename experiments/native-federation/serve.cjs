@@ -1,4 +1,14 @@
-﻿const http=require('http'),fs=require('fs'),path=require('path');
+const http=require('http'),fs=require('fs'),path=require('path');
 const shell=path.resolve(__dirname,'../../dist/vyracare-app-shell/browser');
 const dashboard=path.resolve(process.env.NF_DASHBOARD_BROWSER||'../dashboard/dist/vyracare-app-dashboard-mfe/browser');
-for(const [port,root] of [[4300,shell],[4301,dashboard]])http.createServer((req,res)=>{const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);let f=path.resolve(root,'.'+pathname);if(!f.startsWith(root+path.sep)&&f!==root){res.writeHead(403).end();return}if(!fs.existsSync(f)||fs.statSync(f).isDirectory())f=path.join(root,'index.html');const e=path.extname(f);res.setHeader('Access-Control-Allow-Origin','*');res.setHeader('Content-Type',({'.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.woff2':'font/woff2'})[e]||'application/octet-stream');fs.createReadStream(f).on('error',()=>res.writeHead(404).end()).pipe(res)}).listen(port,'127.0.0.1',()=>console.log(`pilot ${port}`));
+const prefix=`/releases/dev/${'a'.repeat(40)}/${'b'.repeat(64)}/native/`;
+for(const [port,root] of [[4300,shell],[4301,dashboard]])http.createServer((req,res)=>{
+ const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
+ res.setHeader('Access-Control-Allow-Origin','*');
+ if(port===4301 && pathname==='/current.json') {res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');return res.end(JSON.stringify({nativeEntry:`http://localhost:4301${prefix}remoteEntry.json`}))}
+ const route=port===4301 && pathname.startsWith(prefix)?'/'+pathname.slice(prefix.length):pathname;
+ let f=path.resolve(root,'.'+route);if(!f.startsWith(root+path.sep)&&f!==root){res.writeHead(403).end();return}
+ if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){if(path.extname(route)){res.writeHead(404).end();return}f=path.join(root,'index.html')}
+ const e=path.extname(f);res.setHeader('Content-Type',({'.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.woff2':'font/woff2'})[e]||'application/octet-stream');
+ fs.createReadStream(f).on('error',()=>res.writeHead(404).end()).pipe(res)
+}).listen(port,'127.0.0.1',()=>console.log(`pilot ${port}`));

@@ -1,4 +1,8 @@
 export const environment = {
+  dashboardReleasePointerUrl: 'http://localhost:4301/current.json',
+  dashboardReleaseOrigin: 'http://localhost:4301',
+  dashboardReleaseEnvironment: 'dev' as const,
+  dashboardReleaseAllowLocalHttp: true,
   dashboardNativeRemoteEntry: 'http://localhost:4301/remoteEntry.json',
   production: false,
   dashboardRemoteEntry: 'http://localhost:4201/remoteEntry.js',
