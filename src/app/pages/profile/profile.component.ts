@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { VcAvatarComponent, VcButtonComponent, VcImagePickerComponent, VcInputComponent } from '@vyracare/design-system';
+import { VcButtonComponent, VcImagePickerComponent, VcInputComponent } from '@vyracare/design-system';
 import { AuthService } from '../../services/auth/auth.service';
 
 @Component({
   selector: 'vyracare-profile', standalone: true,
-  imports: [FormsModule, VcAvatarComponent, VcButtonComponent, VcImagePickerComponent, VcInputComponent],
+  imports: [FormsModule, VcButtonComponent, VcImagePickerComponent, VcInputComponent],
   templateUrl: './profile.component.html', styleUrls: ['./profile.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush
 })

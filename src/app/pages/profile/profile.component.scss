@@ -3,3 +3,8 @@
 form { display: grid; gap: .5rem; }
 input { width: 100%; max-width: 28rem; padding: .7rem; border: 1px solid #777; border-radius: .3rem; }
 vc-button { margin-top: 1rem; }
+.card__description { margin: -.25rem 0 1.25rem; color: #67769e; }
+.photo-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.photo-actions p { margin: 1rem 0 0; color: #536287; }
+.photo-actions vc-button { margin-left: auto; }
+@media (max-width: 480px) { .card { padding: 1.25rem; } .photo-actions { flex-wrap: wrap; } }
