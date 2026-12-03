@@ -1,4 +1,5 @@
 export const environment = {
+  dashboardNativeRemoteEntry: '',
   production: false,
   dashboardRemoteEntry: 'https://d2injcyipyvtvj.cloudfront.net/remoteEntry.js',
   userRemoteEntry: 'https://d1qmra1m75dpb9.cloudfront.net/remoteEntry.js',

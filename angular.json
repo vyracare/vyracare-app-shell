@@ -27,6 +27,12 @@
             "development": {
               "target": "vyracare-app-shell:esbuild:development",
               "dev": true
+            },
+            "dev": {
+              "target": "vyracare-app-shell:esbuild:dev"
+            },
+            "hml": {
+              "target": "vyracare-app-shell:esbuild:hml"
             }
           },
           "defaultConfiguration": "production"
@@ -153,7 +159,7 @@
           "defaultConfiguration": "production"
         },
         "serve-original": {
-          "builder": "@angular-builders/custom-webpack:dev-server",
+          "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
               "buildTarget": "vyracare-app-shell:esbuild:production"
@@ -164,8 +170,7 @@
           },
           "defaultConfiguration": "development",
           "options": {
-            "port": 4300,
-            "publicHost": "http://localhost:4200"
+            "port": 4300
           }
         }
       }

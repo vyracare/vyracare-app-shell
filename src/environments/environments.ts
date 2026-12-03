@@ -1,4 +1,5 @@
 export const environment = {
+  dashboardNativeRemoteEntry: 'http://localhost:4301/remoteEntry.json',
   production: false,
   dashboardRemoteEntry: 'http://localhost:4201/remoteEntry.js',
   userRemoteEntry: 'http://localhost:4202/remoteEntry.js',

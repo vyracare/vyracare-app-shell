@@ -2,6 +2,7 @@
 import { createGetShared } from '@softarc/native-federation-orchestrator/module-federation';
 import type { NativeFederationResult } from '@angular-architects/native-federation';
 import { environment } from './environments/environments';
+import { prepareShared } from './app/federation/prepare-shared';
 let instance: ModuleFederation | undefined;
 const remotes = [
   { name: 'user', entry: environment.userRemoteEntry, type: 'module' },
@@ -10,13 +11,7 @@ const remotes = [
   { name: 'finance', entry: environment.financeRemoteEntry, type: 'module' }
 ];
 export async function initLegacyBridge(nf: NativeFederationResult): Promise<void> {
-  const shared = createGetShared(nf.adapters)();
-  for (const name of ['@angular/core', '@angular/common', '@angular/common/http', '@angular/router', '@angular/forms', 'rxjs', '@vyracare/design-system']) {
-    for (const entry of shared[name] ?? []) {
-      const lib = await entry.get();
-      Object.assign(entry, { lib, loaded: true });
-    }
-  }
+  const shared = await prepareShared(createGetShared(nf.adapters)());
   instance = init({ name: 'vyracare-pilot', remotes, shared, shareStrategy: 'loaded-first' });
 }
 export function loadLegacyRemote(options: { type?: string; remoteEntry: string; exposedModule: string }): Promise<any> {
