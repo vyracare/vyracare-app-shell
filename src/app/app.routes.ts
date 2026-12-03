@@ -11,6 +11,7 @@ import { environment } from '../environments/environments';
 import { SearchResultsComponent } from './pages/search-results/search-results.component';
 import { CompanyOnboardingComponent } from './pages/company-onboarding/company-onboarding.component';
 import { NotificationsComponent } from './pages/notifications/notifications.component';
+import { ProfileComponent } from './pages/profile/profile.component';
 
 const financeRoutes: Routes = environment.financeRemoteEntry
   ? [{
@@ -39,6 +40,7 @@ export const routes: Routes = [
   { path: 'onboarding/empresa', component: CompanyOnboardingComponent, canActivate: [AuthGuard] },
   { path: 'busca', component: SearchResultsComponent, canActivate: [AuthGuard] },
   { path: 'notificacoes', component: NotificationsComponent, canActivate: [AuthGuard] },
+  { path: 'meu-perfil', component: ProfileComponent, canActivate: [AuthGuard] },
   ...financeRoutes,
   {
     path: 'dashboard',

@@ -41,6 +41,55 @@ describe('AuthService', () => {
     localStorage.clear();
   });
 
+  it('loads a profile only for a tenant session and clears it on logout', () => {
+    service.loadOwnProfile();
+    httpMock.expectNone(`${environment.apiUrl}/me`);
+    const token = createTokenWithPayload({ tenant_id: 'tenant-a', membership_id: 'member-a', tenant_role: 'Owner' });
+    service.saveToken(token);
+    service.loadOwnProfile();
+    httpMock.expectOne(`${environment.apiUrl}/me`).flush({ photo: 'data:image/png;base64,AA==' });
+    expect(service.profilePhoto()).toContain('data:image/png');
+    service.logout();
+    expect(service.profilePhoto()).toBe('');
+  });
+
+  it('does not apply stale profile responses after changing sessions', () => {
+    service.saveToken(createTokenWithPayload({ tenant_id: 'a', membership_id: 'a', tenant_role: 'Member' }));
+    service.profilePhoto.set('previous-user-photo');
+    service.loadOwnProfile();
+    const pending = httpMock.expectOne(`${environment.apiUrl}/me`);
+    service.saveToken(createTokenWithPayload({ tenant_id: 'b', membership_id: 'b', tenant_role: 'Owner' }));
+    pending.flush({ photo: 'private-photo' });
+    expect(service.profilePhoto()).toBe('');
+  });
+
+  it('retains the current photo when the same token is saved again', () => {
+    service.saveToken('same-token');
+    service.profilePhoto.set('photo');
+    service.saveToken('same-token');
+    expect(service.profilePhoto()).toBe('photo');
+  });
+
+  it('clears the photo when profile loading fails for the current session', () => {
+    service.saveToken(createTokenWithPayload({ tenant_id: 'a', membership_id: 'a', tenant_role: 'Member' }));
+    service.profilePhoto.set('old-photo');
+    service.loadOwnProfile();
+    httpMock.expectOne(`${environment.apiUrl}/me`).flush({}, { status: 503, statusText: 'Unavailable' });
+    expect(service.profilePhoto()).toBe('');
+  });
+
+  it('sends photo and password changes to the current user endpoints', () => {
+    service.saveOwnPhoto('image/png', 'AA==').subscribe();
+    const photo = httpMock.expectOne(`${environment.apiUrl}/me/photo`);
+    expect(photo.request.method).toBe('PUT');
+    expect(photo.request.body).toEqual({ contentType: 'image/png', base64: 'AA==' });
+    photo.flush({ photo: '' });
+    service.changeOwnPassword('old', 'new-password').subscribe();
+    const password = httpMock.expectOne(`${environment.apiUrl}/me/password`);
+    expect(password.request.body).toEqual({ currentPassword: 'old', newPassword: 'new-password' });
+    password.flush({});
+  });
+
   afterEach(() => {
     httpMock.verify();
     localStorage.clear();
