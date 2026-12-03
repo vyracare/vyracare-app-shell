@@ -1,8 +1,9 @@
 const http=require('http'),fs=require('fs'),path=require('path');
 const shell=path.resolve(__dirname,'../../dist/vyracare-app-shell/browser');
 const dashboard=path.resolve(process.env.NF_DASHBOARD_BROWSER||'../dashboard/dist/vyracare-app-dashboard-mfe/browser');
+const profile=path.resolve(process.env.NF_PROFILE_BROWSER||'../profile/dist/vyracare-app-profile-mfe/browser');
 const prefix=`/releases/dev/${'a'.repeat(40)}/${'b'.repeat(64)}/native/`;
-for(const [port,root] of [[4300,shell],[4301,dashboard]])http.createServer((req,res)=>{
+for(const [port,root] of [[4300,shell],[4301,dashboard],[4303,profile]])http.createServer((req,res)=>{
  const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
  res.setHeader('Access-Control-Allow-Origin','*');
  if(port===4301 && pathname==='/pointers/dev/current.json') {res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');return res.end(JSON.stringify({nativeEntry:`http://localhost:4301${prefix}remoteEntry.json`}))}

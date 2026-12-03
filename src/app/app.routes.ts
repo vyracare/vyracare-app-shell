@@ -61,17 +61,16 @@ export const routes: Routes = [
   {
     path: 'cadastro/funcionarios',
     canActivate: [AuthGuard],
-    loadChildren: () =>
-      loadRemoteModule({
-        type: 'module',
-        remoteEntry: environment.profileRemoteEntry,
-        exposedModule: './Routes'
-      })
-        .then((m) => m.ROUTES ?? m.routes ?? [])
-        .catch((err) => {
-          console.error('Nao foi possivel carregar o cadastro de funcionarios', err);
-          return [{ path: '**', component: ErrorComponent }];
-        })
+    loadChildren: () => {
+      const runtime = inject(NATIVE_FEDERATION, { optional: true });
+      const loader = environment.profileNativeRemoteEntry
+        ? (runtime ? runtime.loadRemoteModule<{ ROUTES?: Routes; routes?: Routes }>('vyracare-app-profile-mfe', './Routes') : Promise.reject(new Error('Native Federation unavailable')))
+        : loadRemoteModule({ type: 'module', remoteEntry: environment.profileRemoteEntry, exposedModule: './Routes' });
+      return loader.then((m) => m.ROUTES ?? m.routes ?? []).catch((err) => {
+        console.error('Nao foi possivel carregar o cadastro de funcionarios', err);
+        return [{ path: '**', component: ErrorComponent }];
+      });
+    }
   },
   {
     path: 'pacientes',

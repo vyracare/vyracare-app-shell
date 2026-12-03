@@ -20,6 +20,10 @@ async function start(): Promise<void> {
   const remotes: Record<string, string> = entry ? { 'vyracare-app-dashboard-mfe': entry } : {};
   const nf = await initFederation(remotes, options)
     .catch(err => { console.error('Remoto indisponivel no piloto', err); return initFederation({}, options); });
+  if (environment.profileNativeRemoteEntry) {
+    try { await nf.initRemoteEntry(environment.profileNativeRemoteEntry, 'vyracare-app-profile-mfe'); }
+    catch (err) { console.error('Perfil nativo indisponivel no piloto', err); }
+  }
   try { await initLegacyBridge(nf); } catch (err) { console.error('Ponte legada indisponivel no piloto', err); }
   const module = await import('./bootstrap');
   await module.bootstrap(nf);

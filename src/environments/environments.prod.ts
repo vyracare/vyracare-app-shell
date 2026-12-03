@@ -1,4 +1,5 @@
 export const environment = {
+  profileNativeRemoteEntry: '',
   dashboardReleasePointerUrl: '',
   dashboardReleaseOrigin: '',
   dashboardReleaseEnvironment: 'production' as const,

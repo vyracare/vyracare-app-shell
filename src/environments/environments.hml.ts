@@ -1,4 +1,5 @@
 export const environment = {
+  profileNativeRemoteEntry: '',
   dashboardReleasePointerUrl: '',
   dashboardReleaseOrigin: '',
   dashboardReleaseEnvironment: 'hml' as const,
