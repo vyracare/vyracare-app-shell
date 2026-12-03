@@ -8,5 +8,5 @@ export function bootstrap(runtime: NativeFederationResult): Promise<unknown> {
   return bootstrapApplication(App, {
     ...appConfig,
     providers: [...(appConfig.providers ?? []), { provide: NATIVE_FEDERATION, useValue: runtime }]
-  }).catch((err) => console.error(err));
+  });
 }

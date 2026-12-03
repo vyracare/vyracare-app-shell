@@ -24,4 +24,22 @@ async function start(): Promise<void> {
   const module = await import('./bootstrap');
   await module.bootstrap(nf);
 }
-start().catch(err => console.error(err));
+start().catch(err => {
+  console.error('Falha ao iniciar o aplicativo', err);
+  const host = document.querySelector('app-root');
+  if (!host) return;
+
+  const message = document.createElement('section');
+  message.setAttribute('role', 'alert');
+  message.className = 'startup-error';
+  const title = document.createElement('h1');
+  title.textContent = 'Não foi possível iniciar o VyraCare';
+  const description = document.createElement('p');
+  description.textContent = 'Verifique sua conexão e tente novamente.';
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = 'Tentar novamente';
+  retry.addEventListener('click', () => window.location.reload());
+  message.append(title, description, retry);
+  host.replaceChildren(message);
+});
