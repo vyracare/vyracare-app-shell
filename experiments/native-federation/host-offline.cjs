@@ -1,4 +1,4 @@
-﻿const assert = require('node:assert/strict');
+const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
 (async () => {
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
@@ -9,6 +9,7 @@ const { chromium } = require('playwright-core');
   const alert=page.getByRole('alert');
   await alert.getByRole('heading',{name:'Não foi possível iniciar o VyraCare'}).waitFor({timeout:30000});
   await alert.getByRole('button',{name:'Tentar novamente'}).waitFor();
+  assert.equal(await alert.getByRole('button',{name:'Tentar novamente'}).evaluate(button=>getComputedStyle(button).backgroundColor),'rgb(102, 64, 229)');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.unrouteAll();
   await alert.getByRole('button',{name:'Tentar novamente'}).click();
