@@ -1,5 +1,5 @@
 export const environment = {
-  dashboardReleasePointerUrl: 'http://localhost:4301/current.json',
+  dashboardReleasePointerUrl: 'http://localhost:4301/pointers/dev/current.json',
   dashboardReleaseOrigin: 'http://localhost:4301',
   dashboardReleaseEnvironment: 'dev' as const,
   dashboardReleaseAllowLocalHttp: true,

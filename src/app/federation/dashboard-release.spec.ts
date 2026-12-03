@@ -2,7 +2,7 @@ import { DashboardReleaseConfig, resolveDashboardRelease } from './dashboard-rel
 
 const origin = 'https://dashboard.example.invalid';
 const entry = `${origin}/releases/dev/${'a'.repeat(40)}/${'b'.repeat(64)}/native/remoteEntry.json`;
-const base: DashboardReleaseConfig = { pointerUrl: `${origin}/current.json`, allowedOrigin: origin, environment: 'dev', allowInsecureLocalhost: false, fallbackEntry: '' };
+const base: DashboardReleaseConfig = { pointerUrl: `${origin}/pointers/dev/current.json`, allowedOrigin: origin, environment: 'dev', allowInsecureLocalhost: false, fallbackEntry: '' };
 const originalFetch = globalThis.fetch;
 function respond(value: unknown, contentType = 'application/json', ok = true): void {
   globalThis.fetch = jest.fn().mockResolvedValue({ ok, headers: { get: () => contentType }, text: async () => typeof value === 'string' ? value : JSON.stringify(value) } as unknown as Response);
@@ -17,7 +17,7 @@ describe('resolveDashboardRelease', () => {
   it('accepts a versioned entry from the configured origin and environment', async () => {
     respond({ nativeEntry: entry });
     expect(await resolveDashboardRelease(base)).toBe(entry);
-    expect(globalThis.fetch).toHaveBeenCalledWith(`${origin}/current.json`, expect.objectContaining({ cache: 'no-store', credentials: 'omit', redirect: 'error' }));
+    expect(globalThis.fetch).toHaveBeenCalledWith(`${origin}/pointers/dev/current.json`, expect.objectContaining({ cache: 'no-store', credentials: 'omit', redirect: 'error' }));
   });
   it.each([
     entry.replace(origin, 'https://other.example.invalid'),
@@ -30,8 +30,9 @@ describe('resolveDashboardRelease', () => {
     await expect(resolveDashboardRelease(base)).rejects.toThrow();
   });
   it('rejects invalid pointer configuration and insecure remote origins', async () => {
-    await expect(resolveDashboardRelease({ ...base, pointerUrl: 'https://other.example.invalid/current.json' })).rejects.toThrow();
-    await expect(resolveDashboardRelease({ ...base, pointerUrl: 'http://example.invalid/current.json', allowedOrigin: 'http://example.invalid' })).rejects.toThrow();
+    await expect(resolveDashboardRelease({ ...base, pointerUrl: 'https://other.example.invalid/pointers/dev/current.json' })).rejects.toThrow();
+    await expect(resolveDashboardRelease({ ...base, pointerUrl: `${origin}/pointers/hml/current.json` })).rejects.toThrow();
+    await expect(resolveDashboardRelease({ ...base, pointerUrl: 'http://example.invalid/pointers/dev/current.json', allowedOrigin: 'http://example.invalid' })).rejects.toThrow();
   });
   it('rejects unavailable, HTML, invalid and oversized pointer responses', async () => {
     respond({}, 'text/html'); await expect(resolveDashboardRelease(base)).rejects.toThrow();
@@ -48,7 +49,7 @@ describe('resolveDashboardRelease', () => {
   it('only permits local HTTP when explicitly enabled', async () => {
     const local = 'http://localhost:4301';
     respond({ nativeEntry: entry.replace(origin, local) });
-    await expect(resolveDashboardRelease({ ...base, pointerUrl: `${local}/current.json`, allowedOrigin: local })).rejects.toThrow();
-    expect(await resolveDashboardRelease({ ...base, pointerUrl: `${local}/current.json`, allowedOrigin: local, allowInsecureLocalhost: true })).toBe(entry.replace(origin, local));
+    await expect(resolveDashboardRelease({ ...base, pointerUrl: `${local}/pointers/dev/current.json`, allowedOrigin: local })).rejects.toThrow();
+    expect(await resolveDashboardRelease({ ...base, pointerUrl: `${local}/pointers/dev/current.json`, allowedOrigin: local, allowInsecureLocalhost: true })).toBe(entry.replace(origin, local));
   });
 });

@@ -13,7 +13,7 @@ export async function resolveDashboardRelease(config: DashboardReleaseConfig): P
   const origin = new URL(config.allowedOrigin);
   const pointer = new URL(config.pointerUrl);
   const local = config.allowInsecureLocalhost && origin.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(origin.hostname);
-  if ((!local && origin.protocol !== 'https:') || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash || pointer.origin !== origin.origin || pointer.username || pointer.password || pointer.search || pointer.hash) {
+  if ((!local && origin.protocol !== 'https:') || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash || pointer.origin !== origin.origin || pointer.username || pointer.password || pointer.pathname !== `/pointers/${config.environment}/current.json` || pointer.search || pointer.hash) {
     throw new Error('Configuracao de origem da referencia invalida');
   }
   const controller = new AbortController();
