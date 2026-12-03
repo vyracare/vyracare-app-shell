@@ -1,6 +1,6 @@
 ﻿import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { AuthService } from '../../services/auth/auth.service';
 import { ProfileComponent } from './profile.component';
 
@@ -76,5 +76,18 @@ describe('ProfileComponent', () => {
     const component = TestBed.createComponent(ProfileComponent).componentInstance as any;
     component.savePhoto();
     expect(auth.saveOwnPhoto).not.toHaveBeenCalled();
+  });
+
+  it('keeps a newer selection when an earlier upload completes', async () => {
+    const component = TestBed.createComponent(ProfileComponent).componentInstance as any;
+    const response = new Subject<{ photo: string }>();
+    auth.saveOwnPhoto.mockReturnValue(response);
+    component.select(new File(['one'], 'one.png', { type: 'image/png' }));
+    component.savePhoto();
+    await new Promise(resolve => setTimeout(resolve, 30));
+    const next = new File(['two'], 'two.png', { type: 'image/png' });
+    component.select(next);
+    response.next({ photo: 'saved-photo' });
+    expect(component.selected).toBe(next);
   });
 });
