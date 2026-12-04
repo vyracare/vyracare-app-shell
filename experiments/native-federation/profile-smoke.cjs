@@ -12,11 +12,18 @@ const {chromium}=require('playwright-core');
   const payload=Buffer.from(JSON.stringify({exp:Math.floor(Date.now()/1000)+3600,tenant_id:'synthetic',membership_id:'synthetic',tenant_role:'Owner',name:'Teste local'})).toString('base64url');
   await context.addInitScript(t=>localStorage.setItem('jwtToken',t),`e30.${payload}.test`);
   let saved=null,profileLoaded=false;
-  await context.route(/https?:\/\/(localhost|127\.0\.0\.1):5\d{3}\//,route=>{
-   const req=route.request();
-   if(req.method()==='POST' && new URL(req.url()).pathname==='/api/auth/employees'){saved=req.postDataJSON();return route.fulfill({status:204,body:''});}
+  const mockApi=route=>{
+   const req=route.request(),url=new URL(req.url());
+   const approved=['localhost','127.0.0.1','axswteu0u1.execute-api.us-east-1.amazonaws.com','jkvfvgsw4l.execute-api.us-east-1.amazonaws.com','bj6riwfeni.execute-api.us-east-1.amazonaws.com'];
+   if(!approved.includes(url.hostname)) return route.abort();
+   if(req.method()==='POST' && url.pathname==='/api/auth/employees'){
+    if(process.env.PROFILE_EXPECTED_API_HOST && url.hostname!==process.env.PROFILE_EXPECTED_API_HOST) return route.abort();
+    saved=req.postDataJSON();return route.fulfill({status:204,body:''});
+   }
    return route.fulfill({status:200,contentType:'application/json',body:req.url().endsWith('/api/auth/me')?JSON.stringify({photo:''}):'[]'});
-  });
+  };
+  await context.route(/https?:\/\/(localhost|127\.0\.0\.1):5\d{3}\//,mockApi);
+  await context.route('**/*.execute-api.us-east-1.amazonaws.com/**',mockApi);
   const page=await context.newPage(); const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   page.on('request',req=>{if(req.url()==='http://localhost:4303/remoteEntry.json')profileLoaded=true;});
