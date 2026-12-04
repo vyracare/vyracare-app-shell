@@ -1,4 +1,4 @@
-﻿const assert=require('node:assert/strict');
+const assert=require('node:assert/strict');
 const crypto=require('node:crypto');
 const fs=require('node:fs');
 const http=require('node:http');
@@ -31,11 +31,21 @@ function listen(port,handler){return new Promise((resolve,reject)=>{const s=http
   const payload=Buffer.from(JSON.stringify({exp:Math.floor(Date.now()/1000)+3600,tenant_id:'synthetic',membership_id:'synthetic',tenant_role:'Owner'})).toString('base64url');
   await context.addInitScript(token=>localStorage.setItem('jwtToken',token),`e30.${payload}.test`);
   await context.route('**/*',route=>{const u=new URL(route.request().url());if(['localhost','127.0.0.1'].includes(u.hostname)&&['4300','4301','4303'].includes(u.port))return route.continue();if((u.hostname.endsWith('.execute-api.us-east-1.amazonaws.com')||(['localhost','127.0.0.1'].includes(u.hostname)&&/^5\d{3}$/.test(u.port)))&&route.request().method()==='GET')return route.fulfill({status:200,contentType:'application/json',body:'[]'});return route.abort()});
-  for(const [label,release] of [['old',old],['new',next],['rollback',old]]){
+  async function open(release,label){
    current=release;const page=await context.newPage(),requests=[],errors=[];page.on('request',r=>requests.push(r.url()));page.on('pageerror',e=>errors.push(e.message));
-   await page.goto('http://127.0.0.1:4300/cadastro/funcionarios');await page.getByRole('heading',{name:'Funcionários cadastrados'}).waitFor({timeout:30000});
-   assert.ok(requests.includes(`http://localhost:4303${release.prefix}remoteEntry.json`));assert.deepEqual(errors,[]);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);console.log(`PASS perfil versionado: ${label}`);await page.close();
+   await page.goto('http://127.0.0.1:4300/cadastro/funcionarios');await page.getByRole('heading',{name:'FuncionÃ¡rios cadastrados'}).waitFor({timeout:30000});
+   assert.ok(requests.includes(`http://localhost:4303${release.prefix}remoteEntry.json`));assert.deepEqual(errors,[]);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);console.log(`PASS perfil versionado: ${label}`);return {page,requests,errors};
   }
+  const first=await open(old,'old');
+  const second=await open(next,'new');
+  await first.page.evaluate(()=>{history.pushState({},'', '/dashboard');dispatchEvent(new PopStateEvent('popstate'));});
+  await first.page.getByText(/Visao geral da clinica/i).first().waitFor({timeout:30000});
+  await first.page.evaluate(()=>{history.pushState({},'', '/cadastro/funcionarios');dispatchEvent(new PopStateEvent('popstate'));});
+  await first.page.getByRole('heading',{name:'FuncionÃ¡rios cadastrados'}).waitFor({timeout:30000});
+  assert.ok(!first.requests.includes(`http://localhost:4303${next.prefix}remoteEntry.json`),'Sessao antiga nao deve carregar release nova');
+  assert.deepEqual(first.errors,[]);console.log('PASS sessao existente permanece na release anterior');
+  const rollback=await open(old,'rollback');
+  await Promise.all([first.page.close(),second.page.close(),rollback.page.close()]);
   bad=true;const failure=await context.newPage();await failure.goto('http://127.0.0.1:4300/cadastro/funcionarios');await failure.getByText(/Ops! Algo deu errado/i).first().waitFor({timeout:30000});console.log('PASS perfil: ponteiro com origem nao confiavel rejeitado');await failure.close();await context.close();
  } finally {if(browser)await browser.close();await Promise.all(servers.map(server=>new Promise(resolve=>server.close(resolve))))}
 })().catch(error=>{console.error(error.message);process.exitCode=1});
