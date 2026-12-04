@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { inject } from '@angular/core';
 import { loadLegacyRemote as loadRemoteModule } from '../legacy-pilot';
 import { NATIVE_FEDERATION } from './federation/native-runtime.token';
+import { resolveNativeRelease } from './federation/release-resolver';
 import { AuthGuard } from './guards/auth.guard';
 import { FinanceGuard } from './guards/finance.guard';
 import { TenantContextGuard } from './guards/tenant-context.guard';
@@ -63,10 +64,23 @@ export const routes: Routes = [
     canActivate: [AuthGuard],
     loadChildren: () => {
       const runtime = inject(NATIVE_FEDERATION, { optional: true });
-      const loader = environment.profileNativeRemoteEntry
-        ? (runtime ? runtime.loadRemoteModule<{ ROUTES?: Routes; routes?: Routes }>('vyracare-app-profile-mfe', './Routes') : Promise.reject(new Error('Native Federation unavailable')))
-        : loadRemoteModule({ type: 'module', remoteEntry: environment.profileRemoteEntry, exposedModule: './Routes' });
-      return loader.then((m) => m.ROUTES ?? m.routes ?? []).catch((err) => {
+      const load = async () => {
+        if (!environment.profileReleasePointerUrl && !environment.profileNativeRemoteEntry) {
+          return loadRemoteModule({ type: 'module', remoteEntry: environment.profileRemoteEntry, exposedModule: './Routes' });
+        }
+        if (!runtime) throw new Error('Native Federation unavailable');
+        const entry = await resolveNativeRelease({
+          pointerUrl: environment.profileReleasePointerUrl,
+          allowedOrigin: environment.profileReleaseOrigin,
+          environment: environment.profileReleaseEnvironment,
+          allowInsecureLocalhost: environment.profileReleaseAllowLocalHttp,
+          fallbackEntry: environment.profileNativeRemoteEntry
+        });
+        if (!entry) throw new Error('Profile release unavailable');
+        await runtime.initRemoteEntry(entry, 'vyracare-app-profile-mfe');
+        return runtime.loadRemoteModule<{ ROUTES?: Routes; routes?: Routes }>('vyracare-app-profile-mfe', './Routes');
+      };
+      return load().then((m) => m.ROUTES ?? m.routes ?? []).catch((err) => {
         console.error('Nao foi possivel carregar o cadastro de funcionarios', err);
         return [{ path: '**', component: ErrorComponent }];
       });

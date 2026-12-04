@@ -1,4 +1,8 @@
 export const environment = {
+  profileReleasePointerUrl: 'http://localhost:4303/pointers/dev/current.json',
+  profileReleaseOrigin: 'http://localhost:4303',
+  profileReleaseEnvironment: 'dev' as const,
+  profileReleaseAllowLocalHttp: true,
   profileNativeRemoteEntry: 'http://localhost:4303/remoteEntry.json',
   dashboardReleasePointerUrl: 'http://localhost:4301/pointers/dev/current.json',
   dashboardReleaseOrigin: 'http://localhost:4301',

@@ -6,8 +6,8 @@ const prefix=`/releases/dev/${'a'.repeat(40)}/${'b'.repeat(64)}/native/`;
 for(const [port,root] of [[4300,shell],[4301,dashboard],[4303,profile]])http.createServer((req,res)=>{
  const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
  res.setHeader('Access-Control-Allow-Origin','*');
- if(port===4301 && pathname==='/pointers/dev/current.json') {res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');return res.end(JSON.stringify({nativeEntry:`http://localhost:4301${prefix}remoteEntry.json`}))}
- const route=port===4301 && pathname.startsWith(prefix)?'/'+pathname.slice(prefix.length):pathname;
+ if((port===4301 || port===4303) && pathname==='/pointers/dev/current.json') {res.setHeader('Content-Type','application/json');res.setHeader('Cache-Control','no-store');return res.end(JSON.stringify({nativeEntry:`http://localhost:${port}${prefix}remoteEntry.json`}))}
+ const route=(port===4301 || port===4303) && pathname.startsWith(prefix)?'/'+pathname.slice(prefix.length):pathname;
  let f=path.resolve(root,'.'+route);if(!f.startsWith(root+path.sep)&&f!==root){res.writeHead(403).end();return}
  if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){if(path.extname(route)){res.writeHead(404).end();return}f=path.join(root,'index.html')}
  const e=path.extname(f);res.setHeader('Content-Type',({'.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.woff2':'font/woff2'})[e]||'application/octet-stream');

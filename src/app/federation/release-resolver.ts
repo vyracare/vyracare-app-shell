@@ -1,4 +1,4 @@
-export interface DashboardReleaseConfig {
+export interface NativeReleaseConfig {
   pointerUrl: string;
   allowedOrigin: string;
   environment: 'dev' | 'hml' | 'production';
@@ -8,7 +8,7 @@ export interface DashboardReleaseConfig {
 }
 
 /** Experimental only: reject untrusted origins and cross-environment releases. */
-export async function resolveDashboardRelease(config: DashboardReleaseConfig): Promise<string | null> {
+export async function resolveNativeRelease(config: NativeReleaseConfig): Promise<string | null> {
   if (!config.pointerUrl) return config.fallbackEntry || null;
   const origin = new URL(config.allowedOrigin);
   const pointer = new URL(config.pointerUrl);

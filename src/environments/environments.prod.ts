@@ -1,4 +1,8 @@
 export const environment = {
+  profileReleasePointerUrl: '',
+  profileReleaseOrigin: '',
+  profileReleaseEnvironment: 'production' as const,
+  profileReleaseAllowLocalHttp: false,
   profileNativeRemoteEntry: '',
   dashboardReleasePointerUrl: '',
   dashboardReleaseOrigin: '',

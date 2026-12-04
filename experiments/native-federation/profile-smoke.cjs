@@ -26,7 +26,7 @@ const {chromium}=require('playwright-core');
   await context.route('**/*.execute-api.us-east-1.amazonaws.com/**',mockApi);
   const page=await context.newPage(); const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  page.on('request',req=>{if(req.url()==='http://localhost:4303/remoteEntry.json')profileLoaded=true;});
+  page.on('request',req=>{if(/^http:\/\/localhost:4303\/releases\/dev\/[a-f0-9]{40}\/[a-f0-9]{64}\/native\/remoteEntry\.json$/.test(req.url()))profileLoaded=true;});
   await page.goto('http://127.0.0.1:4300/cadastro/funcionarios/novo');
   await page.getByRole('heading',{name:'Dados do funcionário'}).waitFor({timeout:30000});
   await page.locator('vc-input[formcontrolname="fullName"] input').fill('Pessoa Sintetica');
