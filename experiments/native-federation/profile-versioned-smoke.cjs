@@ -46,6 +46,7 @@ function listen(port,handler){return new Promise((resolve,reject)=>{const s=http
   assert.deepEqual(first.errors,[]);console.log('PASS sessao existente permanece na release anterior');
   const rollback=await open(old,'rollback');
   await Promise.all([first.page.close(),second.page.close(),rollback.page.close()]);
-  bad=true;const failure=await context.newPage();await failure.goto('http://127.0.0.1:4300/cadastro/funcionarios');await failure.getByText(/Ops! Algo deu errado/i).first().waitFor({timeout:30000});console.log('PASS perfil: ponteiro com origem nao confiavel rejeitado');await failure.close();await context.close();
+  bad=true;const failure=await context.newPage();await failure.goto('http://127.0.0.1:4300/cadastro/funcionarios');await failure.getByText(/Ops! Algo deu errado/i).first().waitFor({timeout:30000});console.log('PASS perfil: ponteiro com origem nao confiavel rejeitado');
+  bad=false;await failure.getByRole('button',{name:'Tentar novamente'}).click();await failure.getByRole('heading',{name:'Funcionários cadastrados'}).waitFor({timeout:30000});console.log('PASS perfil: recuperacao apos recarregar');await failure.close();await context.close();
  } finally {if(browser)await browser.close();await Promise.all(servers.map(server=>new Promise(resolve=>server.close(resolve))))}
 })().catch(error=>{console.error(error.message);process.exitCode=1});
