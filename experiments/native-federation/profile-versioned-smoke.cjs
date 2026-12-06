@@ -33,7 +33,7 @@ function listen(port,handler){return new Promise((resolve,reject)=>{const s=http
   await context.route('**/*',route=>{const u=new URL(route.request().url());if(['localhost','127.0.0.1'].includes(u.hostname)&&['4300','4301','4303'].includes(u.port))return route.continue();if((u.hostname.endsWith('.execute-api.us-east-1.amazonaws.com')||(['localhost','127.0.0.1'].includes(u.hostname)&&/^5\d{3}$/.test(u.port)))&&route.request().method()==='GET')return route.fulfill({status:200,contentType:'application/json',body:'[]'});return route.abort()});
   async function open(release,label){
    current=release;const page=await context.newPage(),requests=[],errors=[];page.on('request',r=>requests.push(r.url()));page.on('pageerror',e=>errors.push(e.message));
-   await page.goto('http://127.0.0.1:4300/cadastro/funcionarios');await page.getByRole('heading',{name:'FuncionÃ¡rios cadastrados'}).waitFor({timeout:30000});
+   await page.goto('http://127.0.0.1:4300/cadastro/funcionarios');await page.getByRole('heading',{name:'Funcionários cadastrados'}).waitFor({timeout:30000});
    assert.ok(requests.includes(`http://localhost:4303${release.prefix}remoteEntry.json`));assert.deepEqual(errors,[]);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);console.log(`PASS perfil versionado: ${label}`);return {page,requests,errors};
   }
   const first=await open(old,'old');
@@ -41,7 +41,7 @@ function listen(port,handler){return new Promise((resolve,reject)=>{const s=http
   await first.page.evaluate(()=>{history.pushState({},'', '/dashboard');dispatchEvent(new PopStateEvent('popstate'));});
   await first.page.getByText(/Visao geral da clinica/i).first().waitFor({timeout:30000});
   await first.page.evaluate(()=>{history.pushState({},'', '/cadastro/funcionarios');dispatchEvent(new PopStateEvent('popstate'));});
-  await first.page.getByRole('heading',{name:'FuncionÃ¡rios cadastrados'}).waitFor({timeout:30000});
+  await first.page.getByRole('heading',{name:'Funcionários cadastrados'}).waitFor({timeout:30000});
   assert.ok(!first.requests.includes(`http://localhost:4303${next.prefix}remoteEntry.json`),'Sessao antiga nao deve carregar release nova');
   assert.deepEqual(first.errors,[]);console.log('PASS sessao existente permanece na release anterior');
   const rollback=await open(old,'rollback');
