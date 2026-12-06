@@ -1,4 +1,9 @@
 export const environment = {
+  financeReleasePointerUrl: 'http://localhost:4305/pointers/dev/current.json',
+  financeReleaseOrigin: 'http://localhost:4305',
+  financeReleaseEnvironment: 'dev' as const,
+  financeReleaseAllowLocalHttp: true,
+  financeNativeRemoteEntry: '',
   userReleasePointerUrl: 'http://localhost:4302/pointers/dev/current.json',
   userReleaseOrigin: 'http://localhost:4302',
   userReleaseEnvironment: 'dev' as const,

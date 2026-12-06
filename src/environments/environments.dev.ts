@@ -1,4 +1,9 @@
 export const environment = {
+  financeReleasePointerUrl: '',
+  financeReleaseOrigin: '',
+  financeReleaseEnvironment: 'dev' as const,
+  financeReleaseAllowLocalHttp: false,
+  financeNativeRemoteEntry: '',
   userReleasePointerUrl: '',
   userReleaseOrigin: '',
   userReleaseEnvironment: 'dev' as const,

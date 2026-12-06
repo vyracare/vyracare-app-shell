@@ -21,17 +21,29 @@ const financeRoutes: Routes = environment.financeRemoteEntry
   ? [{
       path: 'financeiro',
       canActivate: [AuthGuard, FinanceGuard],
-      loadChildren: () =>
-        loadRemoteModule({
-          type: 'module',
-          remoteEntry: environment.financeRemoteEntry,
-          exposedModule: './Routes'
-        })
-          .then((m) => m.ROUTES ?? m.routes ?? [])
-          .catch((err) => {
-            console.error('Nao foi possivel carregar o financeiro', err);
-            return [{ path: '**', component: ErrorComponent }];
-          })
+      loadChildren: () => {
+        const runtime = inject(NATIVE_FEDERATION, { optional: true });
+        const load = async () => {
+          if (!environment.financeReleasePointerUrl && !environment.financeNativeRemoteEntry) {
+            return loadRemoteModule({ type: 'module', remoteEntry: environment.financeRemoteEntry, exposedModule: './Routes' });
+          }
+          if (!runtime) throw new Error('Native Federation unavailable');
+          const entry = await resolveNativeRelease({
+            pointerUrl: environment.financeReleasePointerUrl,
+            allowedOrigin: environment.financeReleaseOrigin,
+            environment: environment.financeReleaseEnvironment,
+            allowInsecureLocalhost: environment.financeReleaseAllowLocalHttp,
+            fallbackEntry: environment.financeNativeRemoteEntry
+          });
+          if (!entry) throw new Error('Finance release unavailable');
+          await runtime.initRemoteEntry(entry, 'vyracare-app-finance-mfe');
+          return runtime.loadRemoteModule<{ ROUTES?: Routes; routes?: Routes }>('vyracare-app-finance-mfe', './Routes');
+        };
+        return load().then((m) => m.ROUTES ?? m.routes ?? []).catch((err) => {
+          console.error('Nao foi possivel carregar o financeiro', err);
+          return [{ path: '**', component: ErrorComponent }];
+        });
+      }
     }]
   : [];
 

@@ -29,3 +29,7 @@ O ponteiro local de procedimentos usa a porta 4304 e so e consultado na rota de 
 ## Pacientes nativo local
 
 O ponteiro local usa a porta 4302 e so e consultado na rota de pacientes; dev, hml e production mantem a configuracao nativa vazia. Configure `NF_USER_BROWSER` com a pasta nativa e execute `user-smoke.cjs` com `NODE_PATH` apontando para playwright-core. O teste verifica listagem, abertura das telas de cadastro e edicao e falha isolada, com respostas sinteticas e rede externa bloqueada. Ele nao envia alteracoes, nem comprova autenticacao, permissoes, persistencia, CDN ou dispositivo reais.
+
+## Financeiro nativo local
+
+O ponteiro local usa a porta 4305; as configuracoes dev, hml e production mantem a configuracao nativa vazia. Configure `NF_FINANCE_BROWSER` com a pasta nativa e execute `finance-smoke.cjs`. O teste usa claims sinteticas para verificar a apresentacao e as rotas de proprietario, leitura e membro sem acesso; requisicoes externas sao simuladas ou bloqueadas. Isso nao valida autenticacao nem autorizacao das APIs reais ou integridade financeira.
