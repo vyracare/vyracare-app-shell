@@ -11,7 +11,8 @@ const {chromium}=require('playwright-core');
   await context.route('**/*',route=>{
    const req=route.request(),url=new URL(req.url());
    if(['localhost','127.0.0.1'].includes(url.hostname)&&['4300','4301','4303','4304'].includes(url.port))return route.continue();
-   if(req.method()==='POST'&&url.hostname==='eri1s9zq97.execute-api.us-east-1.amazonaws.com'&&url.pathname==='/api/proceedings') {saved=req.postDataJSON();return route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({...saved,id:'synthetic'})});}
+   const expectedHost=process.env.PROCEEDINGS_API_HOST||'eri1s9zq97.execute-api.us-east-1.amazonaws.com';
+   if(req.method()==='POST'&&url.hostname===expectedHost&&url.pathname==='/api/proceedings') {saved=req.postDataJSON();return route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({...saved,id:'synthetic'})});}
    if(req.method()==='GET'&&(url.hostname.endsWith('.execute-api.us-east-1.amazonaws.com')||(['localhost','127.0.0.1'].includes(url.hostname)&&/^5\d{3}$/.test(url.port))))return route.fulfill({status:200,contentType:'application/json',body:'[]'});
    return route.abort();
   });
