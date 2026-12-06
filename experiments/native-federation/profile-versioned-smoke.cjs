@@ -21,11 +21,11 @@ const types={'.js':'text/javascript','.mjs':'text/javascript','.json':'applicati
 function serve(root,route,res){let file=path.resolve(root,'.'+route);if(!file.startsWith(root+path.sep)&&file!==root)return res.writeHead(403).end();if((!fs.existsSync(file)||fs.statSync(file).isDirectory())&&!path.extname(route))file=path.join(root,'index.html');if(!fs.existsSync(file)||!fs.statSync(file).isFile())return res.writeHead(404).end();res.setHeader('Content-Type',types[path.extname(file)]||'application/octet-stream');fs.createReadStream(file).pipe(res)}
 function listen(port,handler){return new Promise((resolve,reject)=>{const s=http.createServer(handler);s.on('error',reject);s.listen(port,'127.0.0.1',()=>resolve(s));});}
 (async()=>{
- const servers=[];let browser,current=old,bad=false;
+ const servers=[];let browser,current=old,bad=false,pointerRequests=0;
  try{
   servers.push(await listen(4300,(req,res)=>serve(shell,decodeURIComponent(new URL(req.url,'http://localhost').pathname),res)));
   servers.push(await listen(4301,(req,res)=>{const u=new URL(req.url,'http://localhost');res.setHeader('Access-Control-Allow-Origin','*');if(u.pathname==='/pointers/dev/current.json'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({nativeEntry:`http://localhost:4301/releases/dev/${'a'.repeat(40)}/${'b'.repeat(64)}/native/remoteEntry.json`}))}const prefix=`/releases/dev/${'a'.repeat(40)}/${'b'.repeat(64)}/native/`;return serve(dashboard,u.pathname.startsWith(prefix)?'/'+u.pathname.slice(prefix.length):u.pathname,res)}));
-  servers.push(await listen(4303,(req,res)=>{const u=new URL(req.url,'http://localhost');res.setHeader('Access-Control-Allow-Origin','*');if(u.pathname==='/pointers/dev/current.json'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({nativeEntry:bad?'https://untrusted.invalid/remoteEntry.json':`http://localhost:4303${current.prefix}remoteEntry.json`}))}for(const item of [old,next])if(u.pathname.startsWith(item.prefix))return serve(item.root,'/'+u.pathname.slice(item.prefix.length),res);return res.writeHead(404).end()}));
+  servers.push(await listen(4303,(req,res)=>{const u=new URL(req.url,'http://localhost');res.setHeader('Access-Control-Allow-Origin','*');if(u.pathname==='/pointers/dev/current.json'){pointerRequests++;res.setHeader('Cache-Control','public, max-age=3600');res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({nativeEntry:bad?'https://untrusted.invalid/remoteEntry.json':`http://localhost:4303${current.prefix}remoteEntry.json`}))}for(const item of [old,next])if(u.pathname.startsWith(item.prefix))return serve(item.root,'/'+u.pathname.slice(item.prefix.length),res);return res.writeHead(404).end()}));
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
   const context=await browser.newContext({viewport:{width:375,height:812},isMobile:true});
   const payload=Buffer.from(JSON.stringify({exp:Math.floor(Date.now()/1000)+3600,tenant_id:'synthetic',membership_id:'synthetic',tenant_role:'Owner'})).toString('base64url');
@@ -38,6 +38,7 @@ function listen(port,handler){return new Promise((resolve,reject)=>{const s=http
   }
   const first=await open(old,'old');
   const second=await open(next,'new');
+  assert.equal(pointerRequests,2,'Cada nova pagina deve consultar o ponteiro, mesmo com cache permitido na resposta');console.log('PASS perfil: ponteiro atualizado apesar do cache do navegador');
   await first.page.evaluate(()=>{history.pushState({},'', '/dashboard');dispatchEvent(new PopStateEvent('popstate'));});
   await first.page.getByText(/Visao geral da clinica/i).first().waitFor({timeout:30000});
   await first.page.evaluate(()=>{history.pushState({},'', '/cadastro/funcionarios');dispatchEvent(new PopStateEvent('popstate'));});
@@ -45,6 +46,7 @@ function listen(port,handler){return new Promise((resolve,reject)=>{const s=http
   assert.ok(!first.requests.includes(`http://localhost:4303${next.prefix}remoteEntry.json`),'Sessao antiga nao deve carregar release nova');
   assert.deepEqual(first.errors,[]);console.log('PASS sessao existente permanece na release anterior');
   const rollback=await open(old,'rollback');
+  assert.equal(pointerRequests,3,'Rollback deve consultar o ponteiro novamente');
   await Promise.all([first.page.close(),second.page.close(),rollback.page.close()]);
   bad=true;const failure=await context.newPage();await failure.goto('http://127.0.0.1:4300/cadastro/funcionarios');await failure.getByText(/Ops! Algo deu errado/i).first().waitFor({timeout:30000});console.log('PASS perfil: ponteiro com origem nao confiavel rejeitado');
   bad=false;await failure.getByRole('button',{name:'Tentar novamente'}).click();await failure.getByRole('heading',{name:'Funcionários cadastrados'}).waitFor({timeout:30000});console.log('PASS perfil: recuperacao apos recarregar');await failure.close();await context.close();
