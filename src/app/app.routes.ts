@@ -89,17 +89,29 @@ export const routes: Routes = [
   {
     path: 'pacientes',
     canActivate: [AuthGuard],
-    loadChildren: () =>
-      loadRemoteModule({
-        type: 'module',
-        remoteEntry: environment.userRemoteEntry,
-        exposedModule: './Routes'
-      })
-        .then((m) => m.ROUTES ?? m.routes ?? [])
-        .catch((err) => {
-          console.error('Nao foi possivel carregar pacientes', err);
-          return [{ path: '**', component: ErrorComponent }];
-        })
+    loadChildren: () => {
+      const runtime = inject(NATIVE_FEDERATION, { optional: true });
+      const load = async () => {
+        if (!environment.userReleasePointerUrl && !environment.userNativeRemoteEntry) {
+          return loadRemoteModule({ type: 'module', remoteEntry: environment.userRemoteEntry, exposedModule: './Routes' });
+        }
+        if (!runtime) throw new Error('Native Federation unavailable');
+        const entry = await resolveNativeRelease({
+          pointerUrl: environment.userReleasePointerUrl,
+          allowedOrigin: environment.userReleaseOrigin,
+          environment: environment.userReleaseEnvironment,
+          allowInsecureLocalhost: environment.userReleaseAllowLocalHttp,
+          fallbackEntry: environment.userNativeRemoteEntry
+        });
+        if (!entry) throw new Error('Patient release unavailable');
+        await runtime.initRemoteEntry(entry, 'vyracare-app-user-mfe');
+        return runtime.loadRemoteModule<{ ROUTES?: Routes; routes?: Routes }>('vyracare-app-user-mfe', './Routes');
+      };
+      return load().then((m) => m.ROUTES ?? m.routes ?? []).catch((err) => {
+        console.error('Nao foi possivel carregar pacientes', err);
+        return [{ path: '**', component: ErrorComponent }];
+      });
+    }
   },
   { path: 'cadastro/pacientes', pathMatch: 'full', redirectTo: 'pacientes/cadastro' },
   {

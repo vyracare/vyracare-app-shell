@@ -25,3 +25,7 @@ O shell experimental resolve o ponteiro de perfil em `http://localhost:4303/poin
 ## Procedimentos nativo local
 
 O ponteiro local de procedimentos usa a porta 4304 e so e consultado na rota de procedimentos; dev, hml e production mantem a configuracao nativa vazia. Para o servidor, informe `NF_PROCEEDINGS_BROWSER` com a pasta nativa de um pacote dual. O teste `proceedings-smoke.cjs` verifica carregamento tardio, cadastro simulado interceptado e falha isolada. Para pacotes de hml ou producao, informe o host esperado em `PROCEEDINGS_API_HOST`; o padrao e o host de dev. A rede externa e bloqueada ou simulada; nao comprova autenticacao, persistencia, permissao, CDN ou dispositivo reais.
+
+## Pacientes nativo local
+
+O ponteiro local usa a porta 4302 e so e consultado na rota de pacientes; dev, hml e production mantem a configuracao nativa vazia. Configure `NF_USER_BROWSER` com a pasta nativa e execute `user-smoke.cjs` com `NODE_PATH` apontando para playwright-core. O teste verifica listagem, abertura das telas de cadastro e edicao e falha isolada, com respostas sinteticas e rede externa bloqueada. Ele nao envia alteracoes, nem comprova autenticacao, permissoes, persistencia, CDN ou dispositivo reais.

@@ -1,4 +1,9 @@
 export const environment = {
+  userReleasePointerUrl: 'http://localhost:4302/pointers/dev/current.json',
+  userReleaseOrigin: 'http://localhost:4302',
+  userReleaseEnvironment: 'dev' as const,
+  userReleaseAllowLocalHttp: true,
+  userNativeRemoteEntry: '',
   proceedingsReleasePointerUrl: 'http://localhost:4304/pointers/dev/current.json',
   proceedingsReleaseOrigin: 'http://localhost:4304',
   proceedingsReleaseEnvironment: 'dev' as const,

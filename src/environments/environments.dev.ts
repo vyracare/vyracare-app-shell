@@ -1,4 +1,9 @@
 export const environment = {
+  userReleasePointerUrl: '',
+  userReleaseOrigin: '',
+  userReleaseEnvironment: 'dev' as const,
+  userReleaseAllowLocalHttp: false,
+  userNativeRemoteEntry: '',
   proceedingsReleasePointerUrl: '',
   proceedingsReleaseOrigin: '',
   proceedingsReleaseEnvironment: 'dev' as const,
