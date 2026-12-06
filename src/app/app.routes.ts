@@ -105,16 +105,28 @@ export const routes: Routes = [
   {
     path: 'cadastro/procedimentos',
     canActivate: [AuthGuard],
-    loadChildren: () =>
-      loadRemoteModule({
-        type: 'module',
-        remoteEntry: environment.proceedingsRemoteEntry,
-        exposedModule: './Routes'
-      })
-        .then((m) => m.ROUTES ?? m.routes ?? [])
-        .catch((err) => {
-          console.error('Nao foi possivel carregar o cadastro de procedimentos', err);
-          return [{ path: '**', component: ErrorComponent }];
-        })
+    loadChildren: () => {
+      const runtime = inject(NATIVE_FEDERATION, { optional: true });
+      const load = async () => {
+        if (!environment.proceedingsReleasePointerUrl && !environment.proceedingsNativeRemoteEntry) {
+          return loadRemoteModule({ type: 'module', remoteEntry: environment.proceedingsRemoteEntry, exposedModule: './Routes' });
+        }
+        if (!runtime) throw new Error('Native Federation unavailable');
+        const entry = await resolveNativeRelease({
+          pointerUrl: environment.proceedingsReleasePointerUrl,
+          allowedOrigin: environment.proceedingsReleaseOrigin,
+          environment: environment.proceedingsReleaseEnvironment,
+          allowInsecureLocalhost: environment.proceedingsReleaseAllowLocalHttp,
+          fallbackEntry: environment.proceedingsNativeRemoteEntry
+        });
+        if (!entry) throw new Error('Proceedings release unavailable');
+        await runtime.initRemoteEntry(entry, 'vyracare-app-proceedings-mfe');
+        return runtime.loadRemoteModule<{ ROUTES?: Routes; routes?: Routes }>('vyracare-app-proceedings-mfe', './Routes');
+      };
+      return load().then((m) => m.ROUTES ?? m.routes ?? []).catch((err) => {
+        console.error('Nao foi possivel carregar o cadastro de procedimentos', err);
+        return [{ path: '**', component: ErrorComponent }];
+      });
+    }
   }
 ];
