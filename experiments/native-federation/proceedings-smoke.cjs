@@ -22,6 +22,9 @@ const {chromium}=require('playwright-core');
   await page.goto('http://127.0.0.1:4300/dashboard');
   await page.getByText(/Visao geral da clinica/i).first().waitFor({timeout:30000});
   assert.equal(requests,0,'Dashboard nao deve carregar procedimentos');
+  await page.evaluate(()=>{history.pushState({},'','/cadastro/funcionarios');dispatchEvent(new PopStateEvent('popstate'));});
+  await page.getByRole('heading',{name:'Funcionários cadastrados'}).waitFor({timeout:30000});
+  assert.equal(requests,0,'Perfil nao deve carregar procedimentos');
   await page.evaluate(()=>{history.pushState({},'','/cadastro/procedimentos');dispatchEvent(new PopStateEvent('popstate'));});
   await page.getByRole('heading',{name:'Procedimentos cadastrados'}).waitFor({timeout:30000});
   assert.ok(requests>0,'A rota deve carregar procedimentos');
@@ -44,7 +47,7 @@ const {chromium}=require('playwright-core');
   await failure.getByText(/Ops! Algo deu errado/i).first().waitFor({timeout:30000});
   await failure.goto('http://127.0.0.1:4300/login');
   await failure.getByText(/Bem-vindo/i).first().waitFor({timeout:30000});
-  console.log('PASS procedimentos: carregamento tardio, cadastro simulado e falha isolada');
+  console.log('PASS procedimentos: perfil e procedimentos na mesma sessao, cadastro simulado e falha isolada');
   await context.close();
  } finally {await browser.close();}
 })().catch(error=>{console.error(error.message);process.exitCode=1});
