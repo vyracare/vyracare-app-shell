@@ -33,3 +33,7 @@ O ponteiro local usa a porta 4302 e so e consultado na rota de pacientes; dev, h
 ## Financeiro nativo local
 
 O ponteiro local usa a porta 4305; as configuracoes dev, hml e production mantem a configuracao nativa vazia. Configure `NF_FINANCE_BROWSER` com a pasta nativa e execute `finance-smoke.cjs`. O teste usa claims sinteticas para verificar a apresentacao e as rotas de proprietario, leitura e membro sem acesso; requisicoes externas sao simuladas ou bloqueadas. Isso nao valida autenticacao nem autorizacao das APIs reais ou integridade financeira.
+
+## Cinco remotos na mesma sessao
+
+Sirva o shell e os cinco pacotes dev com `serve.cjs`, configurando as variaveis `NF_DASHBOARD_BROWSER`, `NF_USER_BROWSER`, `NF_PROFILE_BROWSER`, `NF_PROCEEDINGS_BROWSER` e `NF_FINANCE_BROWSER`. `all-remotes-smoke.cjs` abre dashboard, pacientes, funcionarios, procedimentos e financeiro na mesma sessao sintetica e retorna ao dashboard. O teste bloqueia a rede externa ou simula respostas GET e nao envia dados. Ele valida navegacao local e carregamento compartilhado, nao autenticacao, permissao de APIs, persistencia, CDN, cache ou dispositivo instalado.
