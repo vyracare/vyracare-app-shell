@@ -1,11 +1,20 @@
+import { TextDecoder as NodeTextDecoder } from 'node:util';
 import { NativeReleaseConfig, resolveNativeRelease } from './release-resolver';
 
 const origin = 'https://dashboard.example.invalid';
 const entry = `${origin}/releases/dev/${'a'.repeat(40)}/${'b'.repeat(64)}/native/remoteEntry.json`;
 const base: NativeReleaseConfig = { pointerUrl: `${origin}/pointers/dev/current.json`, allowedOrigin: origin, environment: 'dev', allowInsecureLocalhost: false, fallbackEntry: '' };
 const originalFetch = globalThis.fetch;
+Object.defineProperty(globalThis, 'TextDecoder', { value: NodeTextDecoder, configurable: true });
 function respond(value: unknown, contentType = 'application/json', ok = true): void {
-  globalThis.fetch = jest.fn().mockResolvedValue({ ok, headers: { get: () => contentType }, text: async () => typeof value === 'string' ? value : JSON.stringify(value) } as unknown as Response);
+  const bytes = Buffer.from(typeof value === 'string' ? value : JSON.stringify(value), 'utf8');
+  let done = false;
+  const reader = {
+    read: jest.fn(async () => done ? { done: true, value: undefined } : (done = true, { done: false, value: bytes })),
+    cancel: jest.fn(async () => undefined),
+    releaseLock: jest.fn()
+  };
+  globalThis.fetch = jest.fn().mockResolvedValue({ ok, headers: { get: (name: string) => name === 'content-type' ? contentType : null }, body: { getReader: () => reader } } as unknown as Response);
 }
 afterEach(() => { globalThis.fetch = originalFetch; });
 
@@ -40,7 +49,28 @@ describe('resolveNativeRelease', () => {
     respond({}, 'application/json', false); await expect(resolveNativeRelease(base)).rejects.toThrow();
     respond('{'); await expect(resolveNativeRelease(base)).rejects.toThrow();
     respond(' '.repeat(4097)); await expect(resolveNativeRelease(base)).rejects.toThrow();
+    respond('Ã©'.repeat(2050)); await expect(resolveNativeRelease(base)).rejects.toThrow();
     respond({}); await expect(resolveNativeRelease(base)).rejects.toThrow();
+  });
+  it('rejects an oversized content length before reading and aborts the request', async () => {
+    const getReader = jest.fn();
+    globalThis.fetch = jest.fn().mockResolvedValue({ ok: true, headers: { get: (name: string) => name === 'content-type' ? 'application/json' : '4097' }, body: { getReader } } as unknown as Response);
+    await expect(resolveNativeRelease(base)).rejects.toThrow('Referencia excede');
+    expect(getReader).not.toHaveBeenCalled();
+    const options = (globalThis.fetch as jest.Mock).mock.calls[0][1] as RequestInit;
+    expect(options.signal?.aborted).toBe(true);
+  });
+  it('stops reading an oversized stream and cancels it', async () => {
+    const reader = {
+      read: jest.fn().mockResolvedValueOnce({ done: false, value: Buffer.alloc(4096) }).mockResolvedValueOnce({ done: false, value: Buffer.alloc(1) }),
+      cancel: jest.fn().mockResolvedValue(undefined),
+      releaseLock: jest.fn()
+    };
+    globalThis.fetch = jest.fn().mockResolvedValue({ ok: true, headers: { get: (name: string) => name === 'content-type' ? 'application/json' : null }, body: { getReader: () => reader } } as unknown as Response);
+    await expect(resolveNativeRelease(base)).rejects.toThrow('Referencia excede');
+    expect(reader.read).toHaveBeenCalledTimes(2);
+    expect(reader.cancel).toHaveBeenCalledTimes(1);
+    expect(reader.releaseLock).toHaveBeenCalledTimes(1);
   });
   it('times out a stalled request even if fetch ignores abort', async () => {
     globalThis.fetch = jest.fn().mockReturnValue(new Promise(() => {}));
