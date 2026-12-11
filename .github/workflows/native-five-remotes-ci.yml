@@ -1,7 +1,7 @@
 name: Native five-remotes browser CI (no deployment)
 on:
   push:
-    branches: [experiment/native-five-remote-ci, experiment/native-federation-dashboard, experiment/native-five-trigger]
+    branches: [experiment/native-five-remote-ci, experiment/native-federation-dashboard, experiment/native-five-trigger, experiment/native-remote-resilience-ci]
   workflow_dispatch:
 permissions:
   contents: read
@@ -84,3 +84,4 @@ jobs:
           for attempt in $(seq 1 30); do if curl -fsS http://127.0.0.1:4300/ >/dev/null; then ready=true; break; fi; sleep 1; done
           if [ "$ready" != true ]; then cat "$RUNNER_TEMP/native-serve.log"; exit 1; fi
           node experiments/native-federation/all-remotes-smoke.cjs
+          node experiments/native-federation/remotes-resilience-smoke.cjs
