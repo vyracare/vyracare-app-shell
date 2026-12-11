@@ -1,0 +1,18 @@
+﻿name: Native federation pilot CI (no deployment)
+on:
+  push:
+    branches: [experiment/native-pilot-bounded-pointer]
+permissions:
+  contents: read
+jobs:
+  ci:
+    uses: vyracare/vyracare-infra-pipes-angular/.github/workflows/ci-angular.yml@36ca435c5902534a0da6aa5128bb3f0a67be5d54
+    with:
+      branch-name: ${{ github.ref_name }}
+      codeartifact-domain: vyracare-design-system
+      codeartifact-repo: vyracare-design-system
+      codeartifact-domain-owner: '510253726006'
+      aws-region: us-east-1
+    secrets:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
