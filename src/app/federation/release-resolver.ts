@@ -7,6 +7,31 @@ export interface NativeReleaseConfig {
   timeoutMs?: number;
 }
 
+const MAX_POINTER_BYTES = 4096;
+
+async function readPointerBody(response: Response): Promise<string> {
+  const declared = response.headers.get('content-length');
+  if (declared && /^\d+$/.test(declared) && Number(declared) > MAX_POINTER_BYTES) throw new Error('Referencia excede o tamanho permitido');
+  if (!response.body) throw new Error('Referencia sem corpo');
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let total = 0;
+  let body = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return body + decoder.decode();
+      total += value.byteLength;
+      if (total > MAX_POINTER_BYTES) throw new Error('Referencia excede o tamanho permitido');
+      body += decoder.decode(value, { stream: true });
+    }
+  } catch (error) {
+    void reader.cancel().catch(() => undefined);
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+}
 /** Experimental only: reject untrusted origins and cross-environment releases. */
 export async function resolveNativeRelease(config: NativeReleaseConfig): Promise<string | null> {
   if (!config.pointerUrl) return config.fallbackEntry || null;
@@ -25,8 +50,7 @@ export async function resolveNativeRelease(config: NativeReleaseConfig): Promise
     const load = (async () => {
       const response = await fetch(pointer.href, { cache: 'no-store', credentials: 'omit', redirect: 'error', signal: controller.signal });
       if (!response.ok || !/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || '')) throw new Error('Referencia indisponivel ou invalida');
-      const body = await response.text();
-      if (body.length > 4096) throw new Error('Referencia excede o tamanho permitido');
+      const body = await readPointerBody(response);
       const data: unknown = JSON.parse(body);
       if (!data || typeof data !== 'object' || !('nativeEntry' in data) || typeof data.nativeEntry !== 'string') throw new Error('Referencia sem entrada nativa');
       const entry = new URL(data.nativeEntry);
@@ -35,6 +59,9 @@ export async function resolveNativeRelease(config: NativeReleaseConfig): Promise
       return entry.href;
     })();
     return await Promise.race([load, timeout]);
+  } catch (error) {
+    controller.abort();
+    throw error;
   } finally {
     if (timer !== undefined) clearTimeout(timer);
   }
