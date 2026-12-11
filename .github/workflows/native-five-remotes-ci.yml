@@ -1,7 +1,8 @@
 name: Native five-remotes browser CI (no deployment)
 on:
   push:
-    branches: [experiment/native-five-remote-ci]
+    branches: [experiment/native-five-remote-ci, experiment/native-federation-dashboard, experiment/native-five-trigger]
+  workflow_dispatch:
 permissions:
   contents: read
   actions: read
