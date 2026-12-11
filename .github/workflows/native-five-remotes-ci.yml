@@ -1,0 +1,85 @@
+name: Native five-remotes browser CI (no deployment)
+on:
+  push:
+    branches: [experiment/native-five-remote-ci]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  synthetic-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout shell
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Checkout package verifier at exact revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: vyracare/vyracare-spec-driven
+          ref: 19c4f5037da1a5fc824124e469a4d2bc64cf1912
+          path: .pilot-verifier
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.15.0
+      - name: Configure CodeArtifact read credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+      - name: Install shell dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          endpoint="$(aws codeartifact get-repository-endpoint --domain vyracare-design-system --domain-owner 510253726006 --repository vyracare-design-system --format npm --region us-east-1 --query repositoryEndpoint --output text)"
+          token="$(aws codeartifact get-authorization-token --domain vyracare-design-system --domain-owner 510253726006 --region us-east-1 --query authorizationToken --output text)"
+          echo "::add-mask::$token"
+          host="${endpoint#https://}"
+          printf 'registry=https://registry.npmjs.org/\n@vyracare:registry=%s\n//%s:_authToken=%s\n' "$endpoint" "$host" "$token" > .npmrc
+          unset token
+          npm ci --legacy-peer-deps
+          npm install --prefix "$RUNNER_TEMP/native-browser" --no-save --ignore-scripts --no-package-lock --registry=https://registry.npmjs.org playwright-core@1.65.1
+      - name: Build native development shell
+        run: npx ng build --configuration development
+      - name: Download and verify fixed CI packages
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/native-five-packages"
+          mkdir -p "$root"
+          while read -r name repo run expected; do
+            actual="$(gh run view "$run" --repo "vyracare/$repo" --json headSha,status,conclusion)"
+            printf '%s' "$actual" | jq -e --arg sha "$expected" '.headSha == $sha and .status == "completed" and .conclusion == "success"' >/dev/null
+            gh run download "$run" --repo "vyracare/$repo" --name angular-dist --dir "$root/$name"
+          done <<'PACKAGES'
+          dashboard vyracare-app-dashboard-mfe 47149159798 a5c842107308a868d6bc3a30a65f5cb4b69353c1
+          user vyracare-app-user-mfe 47649479533 a1a095dbf763ce8e94dbd50030bdfefb1154f2b0
+          profile vyracare-app-profile-mfe 47397736629 25719411eb9629448bd884401918f3092803dab3
+          proceedings vyracare-app-proceedings-mfe 47648097136 f1cd543219c18e9c69f0da3f7b5e36aaa20e1272
+          finance vyracare-app-finance-mfe 47650915846 ca78deb42ee067be7f708d0afb358e785d351164
+          PACKAGES
+          node .pilot-verifier/05-operations/scripts/verify-native-pilot-packages.cjs "$root"
+      - name: Exercise five remotes in isolated Chromium
+        shell: bash
+        env:
+          NODE_PATH: ${{ runner.temp }}/native-browser/node_modules
+          CHROME_PATH: /usr/bin/google-chrome
+          NF_DASHBOARD_BROWSER: ${{ runner.temp }}/native-five-packages/dashboard/native
+          NF_USER_BROWSER: ${{ runner.temp }}/native-five-packages/user/native
+          NF_PROFILE_BROWSER: ${{ runner.temp }}/native-five-packages/profile/native
+          NF_PROCEEDINGS_BROWSER: ${{ runner.temp }}/native-five-packages/proceedings/native
+          NF_FINANCE_BROWSER: ${{ runner.temp }}/native-five-packages/finance/native
+        run: |
+          set -euo pipefail
+          node experiments/native-federation/serve.cjs > "$RUNNER_TEMP/native-serve.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
+          ready=false
+          for attempt in $(seq 1 30); do if curl -fsS http://127.0.0.1:4300/ >/dev/null; then ready=true; break; fi; sleep 1; done
+          if [ "$ready" != true ]; then cat "$RUNNER_TEMP/native-serve.log"; exit 1; fi
+          node experiments/native-federation/all-remotes-smoke.cjs
