@@ -43,6 +43,29 @@ const { chromium } = require('playwright-core');
     assert.deepEqual([...ports].sort(), ['4301', '4302', '4303', '4304', '4305']);
     assert.deepEqual(errors, []);
     console.log('PASS five native remotes in one synthetic session');
+    // Each direct navigation starts a new document: this exercises bootstrap on
+    // refresh and pasted links instead of relying on the previous route's state.
+    for (const [url, heading, port] of [
+      ['/dashboard', /Visao geral da clinica/i, '4301'],
+      ['/pacientes', 'Pacientes cadastrados', '4302'],
+      ['/cadastro/funcionarios', 'Funcionários cadastrados', '4303'],
+      ['/cadastro/procedimentos', 'Procedimentos cadastrados', '4304'],
+      ['/financeiro', 'Visao financeira', '4305']
+    ]) {
+      const direct = await context.newPage(), directErrors = [], entries = [];
+      direct.on('pageerror', error => directErrors.push(error.message));
+      direct.on('request', request => { const u = new URL(request.url()); if (/\/native\/remoteEntry\.json$/.test(u.pathname)) entries.push(u.port); });
+      await direct.goto(`http://127.0.0.1:4300${url}`);
+      await direct.getByText(heading, { exact: typeof heading === 'string' }).first().waitFor({ timeout: 30000 });
+      assert.ok(entries.includes(port), `Direct route ${url} did not load its remote`);
+      assert.equal(await direct.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      assert.deepEqual(directErrors, []);
+      await direct.reload();
+      await direct.getByText(heading, { exact: typeof heading === 'string' }).first().waitFor({ timeout: 30000 });
+      assert.deepEqual(directErrors, []);
+      await direct.close();
+      console.log(`PASS direct load and reload ${url}`);
+    }
     await context.close();
   } finally { await browser.close(); }
 })().catch(error => { console.error(error.message); process.exitCode = 1; });
