@@ -8,14 +8,15 @@ const { chromium } = require('playwright-core');
     const claims = { exp: Math.floor(Date.now() / 1000) + 3600, tenant_id: 'synthetic', membership_id: 'synthetic', tenant_role: 'Owner' };
     const token = `e30.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.test`;
     await context.addInitScript(value => localStorage.setItem('jwtToken', value), token);
-    await context.route('**/*', route => {
+    const isolateNetwork = route => {
       const request = route.request(), url = new URL(request.url());
       if (['localhost', '127.0.0.1'].includes(url.hostname) && ['4300', '4301', '4302', '4303', '4304', '4305'].includes(url.port)) return route.continue();
       if (request.method() === 'GET' && (url.hostname.endsWith('.execute-api.us-east-1.amazonaws.com') || (['localhost', '127.0.0.1'].includes(url.hostname) && /^5\d{3}$/.test(url.port)))) {
         return route.fulfill({ status: 200, contentType: 'application/json', body: url.pathname.endsWith('/summary') ? '{}' : '[]' });
       }
       return route.abort();
-    });
+    };
+    await context.route('**/*', isolateNetwork);
     const page = await context.newPage(), errors = [], ports = new Set();
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', request => {
@@ -67,5 +68,26 @@ const { chromium } = require('playwright-core');
       console.log(`PASS direct load and reload ${url}`);
     }
     await context.close();
+    // The shell must deny a direct finance link before loading its remote for
+    // an unauthenticated visitor and for a member without finance permissions.
+    for (const role of ['anonymous', 'Member']) {
+      const deniedContext = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true });
+      await deniedContext.route('**/*', isolateNetwork);
+      if (role !== 'anonymous') {
+        const deniedClaims = { ...claims, tenant_role: role };
+        const deniedToken = `e30.${Buffer.from(JSON.stringify(deniedClaims)).toString('base64url')}.test`;
+        await deniedContext.addInitScript(value => localStorage.setItem('jwtToken', value), deniedToken);
+      }
+      const deniedPage = await deniedContext.newPage(), deniedRequests = [], deniedErrors = [];
+      deniedPage.on('pageerror', error => deniedErrors.push(error.message));
+      deniedPage.on('request', request => deniedRequests.push(request.url()));
+      await deniedPage.goto('http://127.0.0.1:4300/financeiro');
+      await deniedPage.waitForURL(role === 'anonymous' ? '**/login' : '**/dashboard', { timeout: 30000 });
+      if (role === 'Member') await deniedPage.getByText(/Visao geral da clinica/i).first().waitFor({ timeout: 30000 });
+      assert.equal(deniedRequests.some(url => new URL(url).port === '4305'), false, `${role} loaded finance remote`);
+      assert.deepEqual(deniedErrors, []);
+      await deniedContext.close();
+      console.log(`PASS finance direct access denied for ${role}`);
+    }
   } finally { await browser.close(); }
 })().catch(error => { console.error(error.message); process.exitCode = 1; });

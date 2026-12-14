@@ -1,7 +1,7 @@
 name: Native five-remotes browser CI (no deployment)
 on:
   push:
-    branches: [experiment/native-five-remote-ci, experiment/native-deeplink-browser]
+    branches: [experiment/native-five-remote-ci, experiment/native-deeplink-browser, experiment/native-browser-guards]
 permissions:
   contents: read
   actions: read
