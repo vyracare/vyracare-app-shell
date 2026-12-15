@@ -1,0 +1,155 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+const REMOTES = Object.freeze({
+  dashboard: { repository: 'vyracare-app-dashboard-mfe', output: 'dist/native-dashboard' },
+  user: { repository: 'vyracare-app-user-mfe', output: 'dist/native-user' },
+  profile: { repository: 'vyracare-app-profile-mfe', output: 'dist/native-profile' },
+  proceedings: { repository: 'vyracare-app-proceedings-mfe', output: 'dist/native-proceedings' },
+  finance: { repository: 'vyracare-app-finance-mfe', output: 'dist/native-finance' },
+});
+const SHA_PATTERN = /^[0-9a-f]{40}$/i;
+const DIGEST_PATTERN = /^[0-9a-f]{64}$/i;
+
+async function walkFiles(root) {
+  const files = [];
+  async function visit(dir) {
+    const entries = await fs.readdir(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) throw new Error(`Symbolic links are not allowed in native bundle: ${fullPath}`);
+      if (entry.isDirectory()) await visit(fullPath);
+      else if (entry.isFile()) files.push(fullPath);
+      else throw new Error(`Unsupported filesystem entry in native bundle: ${fullPath}`);
+    }
+  }
+  await visit(root);
+  return files;
+}
+
+function validateSourceManifest(manifest) {
+  if (!manifest || manifest.schemaVersion !== 1 || !Array.isArray(manifest.packages)) {
+    throw new Error('Invalid source-head manifest.');
+  }
+  const entries = new Map(manifest.packages.map((entry) => [entry.name, entry]));
+  const names = Object.keys(REMOTES);
+  if (entries.size !== names.length || names.some((name) => !entries.has(name))) {
+    throw new Error('Source-head manifest must contain exactly the five Native Federation remotes.');
+  }
+  for (const [name, remote] of Object.entries(REMOTES)) {
+    const entry = entries.get(name);
+    if (entry.repository !== remote.repository || entry.ref !== 'develop' || !SHA_PATTERN.test(entry.developHead)) {
+      throw new Error(`Invalid source-head entry for ${name}.`);
+    }
+  }
+  return entries;
+}
+
+async function findBundleRoot(outputPath) {
+  const root = path.resolve(outputPath);
+  const files = await walkFiles(root);
+  const entries = files.filter((file) => path.basename(file) === 'remoteEntry.json' && path.basename(path.dirname(file)) === 'native');
+  const candidates = new Set(entries.map((file) => path.dirname(path.dirname(file))));
+  if (candidates.size !== 1) {
+    throw new Error(`Expected exactly one native/remoteEntry.json below ${root}; found ${candidates.size}.`);
+  }
+  return candidates.values().next().value;
+}
+
+async function digestFiles(root) {
+  const files = (await walkFiles(root)).sort((left, right) => left.localeCompare(right));
+  const hashes = {};
+  for (const file of files) {
+    const relative = path.relative(root, file).split(path.sep).join('/');
+    hashes[relative] = crypto.createHash('sha256').update(await fs.readFile(file)).digest('hex');
+  }
+  return hashes;
+}
+
+async function verifyPackage(packageRoot, expected) {
+  const manifest = JSON.parse(await fs.readFile(path.join(packageRoot, 'artifact-provenance.json'), 'utf8'));
+  if (manifest.schemaVersion !== 1 || manifest.repository !== expected.repository || manifest.commit !== expected.commit || manifest.environment !== 'dev' || manifest.buildTarget !== 'build:native:dev') {
+    throw new Error(`Native provenance mismatch for ${expected.name}.`);
+  }
+  const files = await walkFiles(packageRoot);
+  const actual = files
+    .map((file) => path.relative(packageRoot, file).split(path.sep).join('/'))
+    .filter((file) => file !== 'artifact-provenance.json')
+    .sort();
+  const declared = Object.keys(manifest.sha256 || {}).sort();
+  if (JSON.stringify(actual) !== JSON.stringify(declared)) throw new Error(`Native file list differs from provenance for ${expected.name}.`);
+  if (!actual.includes('native/remoteEntry.json')) throw new Error(`Native entry is missing for ${expected.name}.`);
+  for (const file of actual) {
+    const declaredDigest = manifest.sha256[file];
+    if (!DIGEST_PATTERN.test(declaredDigest)) throw new Error(`Invalid digest for ${expected.name}/${file}.`);
+    const actualDigest = crypto.createHash('sha256').update(await fs.readFile(path.join(packageRoot, ...file.split('/')))).digest('hex');
+    if (actualDigest !== declaredDigest) throw new Error(`Digest mismatch for ${expected.name}/${file}.`);
+  }
+  return actual.length;
+}
+
+async function packageNativeBundles(sourceRoot, outputRoot, sourceManifest, options = {}) {
+  const sourceEntries = validateSourceManifest(sourceManifest);
+  const resolvedSourceRoot = path.resolve(sourceRoot);
+  const resolvedOutputRoot = path.resolve(outputRoot);
+  if (resolvedSourceRoot === resolvedOutputRoot || resolvedOutputRoot.startsWith(`${resolvedSourceRoot}${path.sep}`)) {
+    throw new Error('Output directory must be separate from the source checkout directory.');
+  }
+  await fs.rm(resolvedOutputRoot, { recursive: true, force: true });
+  await fs.mkdir(resolvedOutputRoot, { recursive: true });
+  await fs.writeFile(path.join(resolvedOutputRoot, 'source-heads.json'), `${JSON.stringify(sourceManifest, null, 2)}\n`, 'utf8');
+
+  const summary = [];
+  for (const [name, remote] of Object.entries(REMOTES)) {
+    const source = sourceEntries.get(name);
+    const output = path.join(resolvedSourceRoot, remote.repository, remote.output);
+    const bundleRoot = await findBundleRoot(output);
+    const files = await walkFiles(bundleRoot);
+    const packageRoot = path.join(resolvedOutputRoot, name);
+    await fs.mkdir(packageRoot, { recursive: true });
+    for (const file of files) {
+      const relative = path.relative(bundleRoot, file);
+      const destination = path.join(packageRoot, relative);
+      await fs.mkdir(path.dirname(destination), { recursive: true });
+      await fs.copyFile(file, destination);
+    }
+    const manifest = {
+      schemaVersion: 1,
+      name,
+      repository: remote.repository,
+      commit: source.developHead.toLowerCase(),
+      ref: source.ref,
+      environment: 'dev',
+      buildTarget: 'build:native:dev',
+      generatedAt: (options.now || (() => new Date()))().toISOString(),
+      sha256: await digestFiles(packageRoot),
+    };
+    await fs.writeFile(path.join(packageRoot, 'artifact-provenance.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+    const count = await verifyPackage(packageRoot, { name, repository: remote.repository, commit: manifest.commit });
+    summary.push({ name, repository: remote.repository, commit: manifest.commit, fileCount: count });
+  }
+
+  return summary;
+}
+
+async function main() {
+  if (process.argv.length !== 5) {
+    throw new Error('Usage: package-current-native-bundles.cjs <checked-out-remotes-root> <output-directory> <source-heads.json>');
+  }
+  const sourceManifest = JSON.parse(await fs.readFile(process.argv[4], 'utf8'));
+  const summary = await packageNativeBundles(process.argv[2], process.argv[3], sourceManifest);
+  process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
+}
+
+if (require.main === module) {
+  main().catch((error) => {
+    process.stderr.write(`${error.message}\n`);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { packageNativeBundles, validateSourceManifest, verifyPackage };

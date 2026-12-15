@@ -1,0 +1,240 @@
+name: Build and validate current Native Federation bundles (manual, no deployment)
+on:
+  pull_request:
+    branches: [experiment/native-five-remote-ci]
+    paths:
+      - experiments/native-federation/audit-current-develop-heads.cjs
+      - experiments/native-federation/audit-current-develop-heads.test.cjs
+      - experiments/native-federation/package-current-native-bundles.cjs
+      - experiments/native-federation/package-current-native-bundles.test.cjs
+      - .github/workflows/native-current-five-bundle-build.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package-tests:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        with:
+          node-version: 24.15.0
+      - name: Test current-head audit and bundle provenance without network
+        run: node --test experiments/native-federation/audit-current-develop-heads.test.cjs experiments/native-federation/package-current-native-bundles.test.cjs
+
+  capture-develop-heads:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/experiment/native-five-remote-ci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      manifest: ${{ steps.capture.outputs.manifest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        with:
+          node-version: 24.15.0
+      - name: Capture current develop refs twice
+        id: capture
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN }}
+        run: |
+          set -euo pipefail
+          node experiments/native-federation/audit-current-develop-heads.cjs \
+            --output "$RUNNER_TEMP/native-source-heads.json" \
+            --summary "$GITHUB_STEP_SUMMARY"
+          {
+            echo 'manifest<<MANIFEST'
+            jq -c . "$RUNNER_TEMP/native-source-heads.json"
+            echo 'MANIFEST'
+          } >> "$GITHUB_OUTPUT"
+
+  build-current-bundles:
+    needs: capture-develop-heads
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/experiment/native-five-remote-ci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout shell at workflow revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Checkout dashboard at captured develop SHA
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: vyracare/vyracare-app-dashboard-mfe
+          ref: ${{ fromJSON(needs.capture-develop-heads.outputs.manifest).packages[0].developHead }}
+          path: ${{ runner.temp }}/native-current-sources/vyracare-app-dashboard-mfe
+          token: ${{ secrets.PAT_TOKEN }}
+          persist-credentials: false
+
+      - name: Checkout user MFE at captured develop SHA
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: vyracare/vyracare-app-user-mfe
+          ref: ${{ fromJSON(needs.capture-develop-heads.outputs.manifest).packages[1].developHead }}
+          path: ${{ runner.temp }}/native-current-sources/vyracare-app-user-mfe
+          token: ${{ secrets.PAT_TOKEN }}
+          persist-credentials: false
+
+      - name: Checkout profile MFE at captured develop SHA
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: vyracare/vyracare-app-profile-mfe
+          ref: ${{ fromJSON(needs.capture-develop-heads.outputs.manifest).packages[2].developHead }}
+          path: ${{ runner.temp }}/native-current-sources/vyracare-app-profile-mfe
+          token: ${{ secrets.PAT_TOKEN }}
+          persist-credentials: false
+
+      - name: Checkout proceedings MFE at captured develop SHA
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: vyracare/vyracare-app-proceedings-mfe
+          ref: ${{ fromJSON(needs.capture-develop-heads.outputs.manifest).packages[3].developHead }}
+          path: ${{ runner.temp }}/native-current-sources/vyracare-app-proceedings-mfe
+          token: ${{ secrets.PAT_TOKEN }}
+          persist-credentials: false
+
+      - name: Checkout finance MFE at captured develop SHA
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: vyracare/vyracare-app-finance-mfe
+          ref: ${{ fromJSON(needs.capture-develop-heads.outputs.manifest).packages[4].developHead }}
+          path: ${{ runner.temp }}/native-current-sources/vyracare-app-finance-mfe
+          token: ${{ secrets.PAT_TOKEN }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        with:
+          node-version: 24.15.0
+
+      - name: Request short lived CodeArtifact npm token
+        id: npm-auth
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+        run: |
+          set -euo pipefail
+          endpoint="$(aws codeartifact get-repository-endpoint --domain vyracare-design-system --domain-owner 510253726006 --repository vyracare-design-system --format npm --region us-east-1 --query repositoryEndpoint --output text)"
+          token="$(aws codeartifact get-authorization-token --domain vyracare-design-system --domain-owner 510253726006 --region us-east-1 --query authorizationToken --output text)"
+          echo "::add-mask::$token"
+          host="${endpoint#https://}"
+          npmrc="$RUNNER_TEMP/native-codeartifact.npmrc"
+          printf 'registry=https://registry.npmjs.org/\n@vyracare:registry=%s\n//%s:_authToken=%s\n' "$endpoint" "$host" "$token" > "$npmrc"
+          chmod 600 "$npmrc"
+          echo "npmrc=$npmrc" >> "$GITHUB_OUTPUT"
+          unset token
+
+      - name: Install packages without executing lifecycle scripts
+        env:
+          NPM_CONFIG_USERCONFIG: ${{ steps.npm-auth.outputs.npmrc }}
+          NPM_CONFIG_AUDIT: 'false'
+          NPM_CONFIG_FUND: 'false'
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --legacy-peer-deps
+          for repository in \
+            vyracare-app-dashboard-mfe \
+            vyracare-app-user-mfe \
+            vyracare-app-profile-mfe \
+            vyracare-app-proceedings-mfe \
+            vyracare-app-finance-mfe; do
+            (cd "$RUNNER_TEMP/native-current-sources/$repository" && npm ci --ignore-scripts --legacy-peer-deps)
+          done
+          rm -f "${NPM_CONFIG_USERCONFIG}"
+
+      - name: Rebuild installed dependencies without registry credentials
+        run: |
+          set -euo pipefail
+          npm rebuild --foreground-scripts
+          for repository in \
+            vyracare-app-dashboard-mfe \
+            vyracare-app-user-mfe \
+            vyracare-app-profile-mfe \
+            vyracare-app-proceedings-mfe \
+            vyracare-app-finance-mfe; do
+            (cd "$RUNNER_TEMP/native-current-sources/$repository" && npm rebuild --foreground-scripts)
+          done
+
+      - name: Build the shell for the isolated browser smoke
+        run: |
+          set -euo pipefail
+          npx ng build --configuration development
+
+      - name: Build native bundles at captured source commits
+        run: |
+          set -euo pipefail
+          for repository in \
+            vyracare-app-dashboard-mfe \
+            vyracare-app-user-mfe \
+            vyracare-app-profile-mfe \
+            vyracare-app-proceedings-mfe \
+            vyracare-app-finance-mfe; do
+            (cd "$RUNNER_TEMP/native-current-sources/$repository" && npm run build:native:dev)
+          done
+
+      - name: Package bundles and verify source provenance and per-file hashes
+        env:
+          SOURCE_HEADS_JSON: ${{ needs.capture-develop-heads.outputs.manifest }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$SOURCE_HEADS_JSON" > "$RUNNER_TEMP/native-source-heads.json"
+          node experiments/native-federation/package-current-native-bundles.cjs \
+            "$RUNNER_TEMP/native-current-sources" \
+            "$RUNNER_TEMP/native-current-packages" \
+            "$RUNNER_TEMP/native-source-heads.json"
+
+      - name: Install isolated Chromium driver
+        run: npm install --prefix "$RUNNER_TEMP/native-browser" --no-save --ignore-scripts --no-package-lock --registry=https://registry.npmjs.org playwright-core@1.65.1
+
+      - name: Exercise the five current bundles in isolated Chromium
+        shell: bash
+        env:
+          NODE_PATH: ${{ runner.temp }}/native-browser/node_modules
+          CHROME_PATH: /usr/bin/google-chrome
+          NF_DASHBOARD_BROWSER: ${{ runner.temp }}/native-current-packages/dashboard
+          NF_USER_BROWSER: ${{ runner.temp }}/native-current-packages/user
+          NF_PROFILE_BROWSER: ${{ runner.temp }}/native-current-packages/profile
+          NF_PROCEEDINGS_BROWSER: ${{ runner.temp }}/native-current-packages/proceedings
+          NF_FINANCE_BROWSER: ${{ runner.temp }}/native-current-packages/finance
+        run: |
+          set -euo pipefail
+          node experiments/native-federation/serve.cjs > "$RUNNER_TEMP/native-serve.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
+          ready=false
+          for attempt in $(seq 1 30); do if curl -fsS http://127.0.0.1:4300/ >/dev/null; then ready=true; break; fi; sleep 1; done
+          if [ "$ready" != true ]; then cat "$RUNNER_TEMP/native-serve.log"; exit 1; fi
+          node experiments/native-federation/all-remotes-smoke.cjs
+          node experiments/native-federation/finance-smoke.cjs
+
+      - name: Store immutable native bundles and source manifest
+        id: upload-bundles
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-five-current-develop-${{ github.run_id }}
+          path: ${{ runner.temp }}/native-current-packages
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+      - name: Record bundle artifact metadata
+        env:
+          ARTIFACT_ID: ${{ steps.upload-bundles.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.upload-bundles.outputs.artifact-digest }}
+        run: |
+          {
+            echo '### Current Native Federation bundles'
+            echo
+            echo "Artifact ID: \`$ARTIFACT_ID\`"
+            echo "SHA-256: \`$ARTIFACT_DIGEST\`"
+            echo 'All five bundles were built from the captured develop SHAs, verified by per-file provenance, and exercised with simulated session and APIs in Chromium.'
+            echo 'This workflow does not deploy to an environment.'
+          } >> "$GITHUB_STEP_SUMMARY"
