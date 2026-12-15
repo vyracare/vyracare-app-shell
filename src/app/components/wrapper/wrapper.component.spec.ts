@@ -11,6 +11,8 @@ import { of } from 'rxjs';
 
 describe('WrapperComponent', () => {
   let authServiceMock: {
+    profilePhoto: ReturnType<typeof signal<string>>;
+    loadOwnProfile: jest.Mock;
     logout: jest.Mock;
     getUserDisplayName: jest.Mock;
     getUserInitials: jest.Mock;
@@ -27,6 +29,8 @@ describe('WrapperComponent', () => {
 
   beforeEach(async () => {
     authServiceMock = {
+      profilePhoto: signal(''),
+      loadOwnProfile: jest.fn(),
       logout: jest.fn(),
       getUserDisplayName: jest.fn().mockReturnValue('Test User'),
       getUserInitials: jest.fn().mockReturnValue('TU'),

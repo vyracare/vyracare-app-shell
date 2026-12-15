@@ -78,11 +78,13 @@ const SHELL_SIDEBAR_BLUEPRINT: ShellSidebarBlueprint[] = [
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class WrapperComponent {
+  private readonly authService = inject(AuthService);
   private readonly notificationCenter = inject(NotificationCenterService);
   /** Notifications displayed in the shell header. */
   protected readonly notifications = this.notificationCenter.items;
   /** Profile actions rendered in the shell dropdown. */
-  protected readonly profileActions: VcNavbarAction[] = [{ id: 'logout', label: 'Sair' }];
+  protected readonly profileActions: VcNavbarAction[] = [{ id: 'profile', label: 'Meu perfil' }, { id: 'logout', label: 'Sair' }];
+  protected readonly profilePhoto = this.authService.profilePhoto;
   /** Support card shown at the bottom of the sidebar. */
   protected readonly sidebarSupport: VcSidebarSupport = {
     title: 'Precisa de ajuda?',
@@ -113,7 +115,6 @@ export class WrapperComponent {
   ];
 
   constructor(
-    private readonly authService: AuthService,
     private readonly router: Router,
     private readonly navigationSearch: NavigationSearchService,
     destroyRef: DestroyRef
@@ -121,6 +122,7 @@ export class WrapperComponent {
     this.userDisplayName = this.authService.getUserDisplayName();
     this.userInitials = this.authService.getUserInitials();
     this.userAccessLevel = this.authService.getUserAccessLevel();
+    this.authService.loadOwnProfile();
     this.sidebarGroups = this.buildSidebarGroups(this.router.config);
     this.notificationCenter.start();
     this.syncCurrentUrl();
@@ -205,6 +207,7 @@ export class WrapperComponent {
 
   /** Executes shell profile actions. */
   handleProfileAction(action: VcNavbarAction): void {
+    if (action.id === 'profile') void this.router.navigateByUrl('/meu-perfil');
     if (action.id === 'logout') {
       this.notificationCenter.stop();
       this.authService.logout();

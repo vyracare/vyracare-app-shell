@@ -1,13 +1,15 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environments';
 
 @Injectable({
   providedIn: 'root'
 })
 export class AuthService {
+  readonly profilePhoto = signal('');
+  private profileVersion = 0;
   private tokenKey = 'jwtToken';
   private apiUrl = environment.apiUrl;
 
@@ -51,11 +53,34 @@ export class AuthService {
   }
 
   logout(): void {
+    this.profilePhoto.set('');
     localStorage.removeItem(this.tokenKey);
     this.router.navigate(['/login']);
   }
 
+  loadOwnProfile(): void {
+    if (!this.hasTenantContext()) return;
+    const token = this.getToken();
+    const version = this.profileVersion;
+    this.http.get<{ photo: string }>(`${this.apiUrl}/me`).subscribe({
+      next: result => { if (token === this.getToken() && version === this.profileVersion) this.profilePhoto.set(result.photo); },
+      error: () => { if (token === this.getToken() && version === this.profileVersion) this.profilePhoto.set(''); }
+    });
+  }
+
+  saveOwnPhoto(contentType: string, base64: string): Observable<{ photo: string }> {
+    const token = this.getToken();
+    return this.http.put<{ photo: string }>(`${this.apiUrl}/me/photo`, { contentType, base64 }).pipe(
+      tap(() => { if (token === this.getToken()) this.profileVersion++; })
+    );
+  }
+
+  changeOwnPassword(currentPassword: string, newPassword: string): Observable<unknown> {
+    return this.http.put(`${this.apiUrl}/me/password`, { currentPassword, newPassword });
+  }
+
   saveToken(token: string): void {
+    if (token !== this.getToken()) this.profilePhoto.set('');
     localStorage.setItem(this.tokenKey, token);
   }
 

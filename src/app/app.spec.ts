@@ -25,6 +25,8 @@ describe('App', () => {
         {
           provide: AuthService,
           useValue: {
+            profilePhoto: signal(''),
+            loadOwnProfile: jest.fn(),
             logout: jest.fn(),
             getUserDisplayName: jest.fn().mockReturnValue('Test User'),
             getUserInitials: jest.fn().mockReturnValue('TU'),
