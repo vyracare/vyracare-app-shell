@@ -1,7 +1,7 @@
 name: Native five-remotes browser CI (no deployment)
 on:
   push:
-    branches: [experiment/native-five-remote-ci, experiment/native-deeplink-browser, experiment/native-browser-guards, experiment/native-finance-role-ci]
+    branches: [experiment/native-five-remote-ci, experiment/native-artifact-digest-lock, experiment/native-deeplink-browser, experiment/native-browser-guards, experiment/native-finance-role-ci]
 permissions:
   contents: read
   actions: read
@@ -44,7 +44,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/native-browser" --no-save --ignore-scripts --no-package-lock --registry=https://registry.npmjs.org playwright-core@1.65.1
       - name: Build native development shell
         run: npx ng build --configuration development
-      - name: Download and verify fixed CI packages
+      - name: Download and verify pinned CI packages and archive digests
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.PAT_TOKEN }}
@@ -52,17 +52,18 @@ jobs:
           set -euo pipefail
           root="$RUNNER_TEMP/native-five-packages"
           mkdir -p "$root"
-          while read -r name repo run expected; do
+          while IFS="$(printf '\t')" read -r name repo run expected artifact_id artifact_name digest; do
             actual="$(gh run view "$run" --repo "vyracare/$repo" --json headSha,status,conclusion)"
             printf '%s' "$actual" | jq -e --arg sha "$expected" '.headSha == $sha and .status == "completed" and .conclusion == "success"' >/dev/null
-            gh run download "$run" --repo "vyracare/$repo" --name angular-dist --dir "$root/$name"
-          done <<'PACKAGES'
-          dashboard vyracare-app-dashboard-mfe 47149159798 a5c842107308a868d6bc3a30a65f5cb4b69353c1
-          user vyracare-app-user-mfe 47649479533 a1a095dbf763ce8e94dbd50030bdfefb1154f2b0
-          profile vyracare-app-profile-mfe 47397736629 25719411eb9629448bd884401918f3092803dab3
-          proceedings vyracare-app-proceedings-mfe 47648097136 f1cd543219c18e9c69f0da3f7b5e36aaa20e1272
-          finance vyracare-app-finance-mfe 47650915846 ca78deb42ee067be7f708d0afb358e785d351164
-          PACKAGES
+            metadata="$(gh api "repos/$repo/actions/runs/$run/artifacts")"
+            printf '%s' "$metadata" | jq -e --argjson id "$artifact_id" --arg sha "$expected" --arg digest "sha256:$digest" --argjson run "$run" --arg name "$artifact_name" '.artifacts[] | select(.id == $id and .name == $name and .expired == false and .digest == $digest and .workflow_run.head_sha == $sha and .workflow_run.id == $run)' >/dev/null
+            archive="$root/$name.zip"
+            gh api "repos/$repo/actions/artifacts/$artifact_id/zip" -H "Accept: application/vnd.github+json" > "$archive"
+            echo "$digest  $archive" | sha256sum --check
+            mkdir -p "$root/$name"
+            unzip -q "$archive" -d "$root/$name"
+            rm "$archive"
+          done < <(jq -r '.packages[] | [.name, .repository, (.runId | tostring), .commit, (.artifactId | tostring), .artifactName, .sha256] | @tsv' experiments/native-federation/five-remotes-artifacts.lock.json)
           node .pilot-verifier/05-operations/scripts/verify-native-pilot-packages.cjs "$root"
       - name: Exercise five remotes in isolated Chromium
         shell: bash
