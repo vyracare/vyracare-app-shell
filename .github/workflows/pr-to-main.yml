@@ -63,6 +63,7 @@ jobs:
     uses: vyracare/vyracare-infra-pipes-angular/.github/workflows/cd-angular.yml@main
     with:
       branch-name: ${{ github.ref_name }}
+      publish-mobile-update: true
       codeartifact-domain: vyracare-design-system
       codeartifact-repo: vyracare-design-system
       codeartifact-domain-owner: '510253726006'

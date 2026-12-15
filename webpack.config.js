@@ -7,13 +7,15 @@ const shared = {
   "@angular/common/http": { singleton: true, strictVersion: true, requiredVersion: deps["@angular/common"] },
   "@angular/router": { singleton: true, strictVersion: true, requiredVersion: deps["@angular/router"] },
   "@angular/forms": { singleton: true, strictVersion: true, requiredVersion: deps["@angular/forms"] },
-  "rxjs": { singleton: true, strictVersion: true, requiredVersion: deps["rxjs"] }
+  "rxjs": { singleton: true, strictVersion: true, requiredVersion: deps["rxjs"] },
+  "@vyracare/design-system": { singleton: true, strictVersion: false, requiredVersion: false }
 };
 
 module.exports = {
   output: {
     uniqueName: "vyracare-app-shell",
-    publicPath: "auto",
+    // The development styles bundle is a classic script and cannot use import.meta.
+    publicPath: "/",
     module: false,
     environment: {
       module: false,
