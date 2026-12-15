@@ -1,0 +1,73 @@
+name: Audit Native Federation current develop heads
+on:
+  pull_request:
+    branches: [experiment/native-five-remote-ci]
+    paths:
+      - experiments/native-federation/audit-current-develop-heads.cjs
+      - experiments/native-federation/audit-current-develop-heads.test.cjs
+      - experiments/native-federation/five-remotes-artifacts.lock.json
+      - .github/workflows/native-current-develop-heads.yml
+  push:
+    branches: [experiment/native-five-remote-ci]
+    paths:
+      - experiments/native-federation/audit-current-develop-heads.cjs
+      - experiments/native-federation/audit-current-develop-heads.test.cjs
+      - experiments/native-federation/five-remotes-artifacts.lock.json
+      - .github/workflows/native-current-develop-heads.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit-tests:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        with:
+          node-version: 24.15.0
+      - name: Test current-head comparison without network access
+        run: node --test experiments/native-federation/audit-current-develop-heads.test.cjs
+
+  audit:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/experiment/native-five-remote-ci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        with:
+          node-version: 24.15.0
+      - name: Capture and compare current MFE develop heads
+        env:
+          GH_TOKEN: ${{ secrets.PAT_TOKEN }}
+        run: >-
+          node experiments/native-federation/audit-current-develop-heads.cjs
+          --output "$RUNNER_TEMP/native-current-develop-heads.json"
+          --summary "$GITHUB_STEP_SUMMARY"
+      - name: Store source-head manifest
+        id: upload-manifest
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-current-develop-heads-${{ github.run_id }}
+          path: ${{ runner.temp }}/native-current-develop-heads.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Record immutable manifest metadata
+        env:
+          ARTIFACT_ID: ${{ steps.upload-manifest.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.upload-manifest.outputs.artifact-digest }}
+        run: |
+          {
+            echo '### Stored source-head manifest'
+            echo
+            echo "Artifact ID: \`$ARTIFACT_ID\`"
+            echo "SHA-256: \`$ARTIFACT_DIGEST\`"
+            echo
+            echo 'This artifact records GitHub develop refs only; it contains no MFE bundles.'
+          } >> "$GITHUB_STEP_SUMMARY"
