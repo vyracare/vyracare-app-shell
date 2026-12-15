@@ -55,10 +55,10 @@ jobs:
           while IFS="$(printf '\t')" read -r name repo run expected artifact_id artifact_name digest; do
             actual="$(gh run view "$run" --repo "vyracare/$repo" --json headSha,status,conclusion)"
             printf '%s' "$actual" | jq -e --arg sha "$expected" '.headSha == $sha and .status == "completed" and .conclusion == "success"' >/dev/null
-            metadata="$(gh api "repos/$repo/actions/runs/$run/artifacts")"
+            metadata="$(gh api "repos/vyracare/$repo/actions/runs/$run/artifacts")"
             printf '%s' "$metadata" | jq -e --argjson id "$artifact_id" --arg sha "$expected" --arg digest "sha256:$digest" --argjson run "$run" --arg name "$artifact_name" '.artifacts[] | select(.id == $id and .name == $name and .expired == false and .digest == $digest and .workflow_run.head_sha == $sha and .workflow_run.id == $run)' >/dev/null
             archive="$root/$name.zip"
-            gh api "repos/$repo/actions/artifacts/$artifact_id/zip" -H "Accept: application/vnd.github+json" > "$archive"
+            gh api "repos/vyracare/$repo/actions/artifacts/$artifact_id/zip" -H "Accept: application/vnd.github+json" > "$archive"
             echo "$digest  $archive" | sha256sum --check
             mkdir -p "$root/$name"
             unzip -q "$archive" -d "$root/$name"
