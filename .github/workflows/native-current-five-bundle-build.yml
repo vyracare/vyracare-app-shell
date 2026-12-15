@@ -70,7 +70,7 @@ jobs:
         with:
           repository: vyracare/vyracare-app-dashboard-mfe
           ref: ${{ fromJSON(needs.capture-develop-heads.outputs.manifest).packages[0].developHead }}
-          path: ${{ runner.temp }}/native-current-sources/vyracare-app-dashboard-mfe
+          path: native-current-sources/vyracare-app-dashboard-mfe
           token: ${{ secrets.PAT_TOKEN }}
           persist-credentials: false
 
@@ -79,7 +79,7 @@ jobs:
         with:
           repository: vyracare/vyracare-app-user-mfe
           ref: ${{ fromJSON(needs.capture-develop-heads.outputs.manifest).packages[1].developHead }}
-          path: ${{ runner.temp }}/native-current-sources/vyracare-app-user-mfe
+          path: native-current-sources/vyracare-app-user-mfe
           token: ${{ secrets.PAT_TOKEN }}
           persist-credentials: false
 
@@ -88,7 +88,7 @@ jobs:
         with:
           repository: vyracare/vyracare-app-profile-mfe
           ref: ${{ fromJSON(needs.capture-develop-heads.outputs.manifest).packages[2].developHead }}
-          path: ${{ runner.temp }}/native-current-sources/vyracare-app-profile-mfe
+          path: native-current-sources/vyracare-app-profile-mfe
           token: ${{ secrets.PAT_TOKEN }}
           persist-credentials: false
 
@@ -97,7 +97,7 @@ jobs:
         with:
           repository: vyracare/vyracare-app-proceedings-mfe
           ref: ${{ fromJSON(needs.capture-develop-heads.outputs.manifest).packages[3].developHead }}
-          path: ${{ runner.temp }}/native-current-sources/vyracare-app-proceedings-mfe
+          path: native-current-sources/vyracare-app-proceedings-mfe
           token: ${{ secrets.PAT_TOKEN }}
           persist-credentials: false
 
@@ -106,7 +106,7 @@ jobs:
         with:
           repository: vyracare/vyracare-app-finance-mfe
           ref: ${{ fromJSON(needs.capture-develop-heads.outputs.manifest).packages[4].developHead }}
-          path: ${{ runner.temp }}/native-current-sources/vyracare-app-finance-mfe
+          path: native-current-sources/vyracare-app-finance-mfe
           token: ${{ secrets.PAT_TOKEN }}
           persist-credentials: false
 
@@ -146,7 +146,7 @@ jobs:
             vyracare-app-profile-mfe \
             vyracare-app-proceedings-mfe \
             vyracare-app-finance-mfe; do
-            (cd "$RUNNER_TEMP/native-current-sources/$repository" && npm ci --ignore-scripts --legacy-peer-deps)
+            (cd "$GITHUB_WORKSPACE/native-current-sources/$repository" && npm ci --ignore-scripts --legacy-peer-deps)
           done
           rm -f "${NPM_CONFIG_USERCONFIG}"
 
@@ -160,7 +160,7 @@ jobs:
             vyracare-app-profile-mfe \
             vyracare-app-proceedings-mfe \
             vyracare-app-finance-mfe; do
-            (cd "$RUNNER_TEMP/native-current-sources/$repository" && npm rebuild --foreground-scripts)
+            (cd "$GITHUB_WORKSPACE/native-current-sources/$repository" && npm rebuild --foreground-scripts)
           done
 
       - name: Build the shell for the isolated browser smoke
@@ -177,7 +177,7 @@ jobs:
             vyracare-app-profile-mfe \
             vyracare-app-proceedings-mfe \
             vyracare-app-finance-mfe; do
-            (cd "$RUNNER_TEMP/native-current-sources/$repository" && npm run build:native:dev)
+            (cd "$GITHUB_WORKSPACE/native-current-sources/$repository" && npm run build:native:dev)
           done
 
       - name: Package bundles and verify source provenance and per-file hashes
@@ -187,7 +187,7 @@ jobs:
           set -euo pipefail
           printf '%s' "$SOURCE_HEADS_JSON" > "$RUNNER_TEMP/native-source-heads.json"
           node experiments/native-federation/package-current-native-bundles.cjs \
-            "$RUNNER_TEMP/native-current-sources" \
+            "$GITHUB_WORKSPACE/native-current-sources" \
             "$RUNNER_TEMP/native-current-packages" \
             "$RUNNER_TEMP/native-source-heads.json"
 
