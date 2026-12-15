@@ -45,7 +45,7 @@ async function createManifest(lock, options = {}) {
   validateLock(lock);
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const token = options.token;
-  if (!token) throw new Error('A read-only GitHub token is required to inspect private repository refs.');
+  if (!token) throw new Error('A GitHub token with access to the private repository refs is required.');
 
   async function readDevelopHeads() {
     const heads = new Map();
