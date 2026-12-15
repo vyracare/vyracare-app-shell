@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "packages": [
+    {
+      "name": "dashboard",
+      "repository": "vyracare-app-dashboard-mfe",
+      "runId": 47149159798,
+      "commit": "a5c842107308a868d6bc3a30a65f5cb4b69353c1",
+      "artifactId": 15746383927,
+      "artifactName": "angular-dist",
+      "sha256": "13cb9618b90fffd3c92174400b77c4b9d20db197f353c3a3a98c68c3a4317727"
+    },
+    {
+      "name": "user",
+      "repository": "vyracare-app-user-mfe",
+      "runId": 47649479533,
+      "commit": "a1a095dbf763ce8e94dbd50030bdfefb1154f2b0",
+      "artifactId": 15987447021,
+      "artifactName": "angular-dist",
+      "sha256": "45c670a1af39e1f96e5d6f17d0115b2f3c64f08fae1b14d9084f87234393a138"
+    },
+    {
+      "name": "profile",
+      "repository": "vyracare-app-profile-mfe",
+      "runId": 47397736629,
+      "commit": "25719411eb9629448bd884401918f3092803dab3",
+      "artifactId": 15876026042,
+      "artifactName": "angular-dist",
+      "sha256": "17a5d8cc07a08c94f156530af4dd371f78c49f431a4eafdb9b81b51b95391a9b"
+    },
+    {
+      "name": "proceedings",
+      "repository": "vyracare-app-proceedings-mfe",
+      "runId": 47648097136,
+      "commit": "f1cd543219c18e9c69f0da3f7b5e36aaa20e1272",
+      "artifactId": 15986599641,
+      "artifactName": "angular-dist",
+      "sha256": "352462c77b085ee5571cbf859cf92f47d33b237cbc78f5f6e06351ddc513ea95"
+    },
+    {
+      "name": "finance",
+      "repository": "vyracare-app-finance-mfe",
+      "runId": 47650915846,
+      "commit": "ca78deb42ee067be7f708d0afb358e785d351164",
+      "artifactId": 15988875151,
+      "artifactName": "angular-dist",
+      "sha256": "a54d6db24f0fbebc2357def30e1a48351addff7df391c1ae4a7264012d1a7080"
+    }
+  ]
+}
