@@ -52,12 +52,26 @@ function validateSourceManifest(manifest) {
 async function findBundleRoot(outputPath) {
   const root = path.resolve(outputPath);
   const files = await walkFiles(root);
-  const entries = files.filter((file) => path.basename(file) === 'remoteEntry.json' && path.basename(path.dirname(file)) === 'native');
-  const candidates = new Set(entries.map((file) => path.dirname(path.dirname(file))));
-  if (candidates.size !== 1) {
-    throw new Error(`Expected exactly one native/remoteEntry.json below ${root}; found ${candidates.size}.`);
+  const entries = files.filter((file) => path.basename(file) === 'remoteEntry.json');
+  const nativeEntries = entries.filter((file) => path.basename(path.dirname(file)) === 'native');
+  if (nativeEntries.length === 1) {
+    const bundleRoot = path.dirname(path.dirname(nativeEntries[0]));
+    return {
+      root: bundleRoot,
+      sourceEntryPath: path.relative(root, nativeEntries[0]).split(path.sep).join('/'),
+      nestUnderNative: false,
+    };
   }
-  return candidates.values().next().value;
+  if (nativeEntries.length > 1) throw new Error(`Expected one native/remoteEntry.json below ${root}; found ${nativeEntries.length}.`);
+  if (entries.length === 1) {
+    const bundleRoot = path.dirname(entries[0]);
+    return {
+      root: bundleRoot,
+      sourceEntryPath: path.relative(root, entries[0]).split(path.sep).join('/'),
+      nestUnderNative: true,
+    };
+  }
+  throw new Error(`Expected one remoteEntry.json below ${root}; found ${entries.length}.`);
 }
 
 async function digestFiles(root) {
@@ -107,13 +121,14 @@ async function packageNativeBundles(sourceRoot, outputRoot, sourceManifest, opti
   for (const [name, remote] of Object.entries(REMOTES)) {
     const source = sourceEntries.get(name);
     const output = path.join(resolvedSourceRoot, remote.repository, remote.output);
-    const bundleRoot = await findBundleRoot(output);
-    const files = await walkFiles(bundleRoot);
+    const bundle = await findBundleRoot(output);
+    const files = await walkFiles(bundle.root);
     const packageRoot = path.join(resolvedOutputRoot, name);
     await fs.mkdir(packageRoot, { recursive: true });
     for (const file of files) {
-      const relative = path.relative(bundleRoot, file);
-      const destination = path.join(packageRoot, relative);
+      const relative = path.relative(bundle.root, file);
+      const destinationRelative = bundle.nestUnderNative ? path.join('native', relative) : relative;
+      const destination = path.join(packageRoot, destinationRelative);
       await fs.mkdir(path.dirname(destination), { recursive: true });
       await fs.copyFile(file, destination);
     }
@@ -130,7 +145,16 @@ async function packageNativeBundles(sourceRoot, outputRoot, sourceManifest, opti
     };
     await fs.writeFile(path.join(packageRoot, 'artifact-provenance.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
     const count = await verifyPackage(packageRoot, { name, repository: remote.repository, commit: manifest.commit });
-    summary.push({ name, repository: remote.repository, commit: manifest.commit, fileCount: count });
+    summary.push({
+      name,
+      repository: remote.repository,
+      commit: manifest.commit,
+      outputPath: path.relative(resolvedSourceRoot, output).split(path.sep).join('/'),
+      bundleDirectory: path.relative(output, bundle.root).split(path.sep).join('/') || '.',
+      remoteEntrySourcePath: bundle.sourceEntryPath,
+      remoteEntryPackagedPath: bundle.nestUnderNative ? 'native/remoteEntry.json' : bundle.sourceEntryPath,
+      fileCount: count,
+    });
   }
 
   return summary;

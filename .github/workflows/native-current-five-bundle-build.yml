@@ -9,6 +9,12 @@ on:
       - experiments/native-federation/package-current-native-bundles.test.cjs
       - .github/workflows/native-current-five-bundle-build.yml
   workflow_dispatch:
+    inputs:
+      upload_artifact:
+        description: Store the validated bundles as a GitHub Actions artifact; false only validates in the runner.
+        type: boolean
+        required: false
+        default: false
 permissions:
   contents: read
 jobs:
@@ -189,7 +195,14 @@ jobs:
           node experiments/native-federation/package-current-native-bundles.cjs \
             "$GITHUB_WORKSPACE/native-current-sources" \
             "$RUNNER_TEMP/native-current-packages" \
-            "$RUNNER_TEMP/native-source-heads.json"
+            "$RUNNER_TEMP/native-source-heads.json" | tee "$RUNNER_TEMP/native-package-summary.json"
+          {
+            echo '### Detected build outputs'
+            echo
+            echo '| MFE | Build output | Source `remoteEntry.json` | Packaged path | Files |'
+            echo '| --- | --- | --- | --- | ---: |'
+            jq -r '.[] | "| \(.name) | `\(.outputPath)/\(.bundleDirectory)` | `\(.remoteEntrySourcePath)` | `\(.remoteEntryPackagedPath)` | \(.fileCount) |"' "$RUNNER_TEMP/native-package-summary.json"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Install isolated Chromium driver
         run: npm install --prefix "$RUNNER_TEMP/native-browser" --no-save --ignore-scripts --no-package-lock --registry=https://registry.npmjs.org playwright-core@1.65.1
@@ -215,7 +228,17 @@ jobs:
           node experiments/native-federation/all-remotes-smoke.cjs
           node experiments/native-federation/finance-smoke.cjs
 
+      - name: Record validation without artifact upload
+        if: inputs.upload_artifact != true
+        run: |
+          {
+            echo '### Bundle handling'
+            echo
+            echo 'The five packages were validated in runner storage and were not uploaded.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Store immutable native bundles and source manifest
+        if: inputs.upload_artifact == true
         id: upload-bundles
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -226,6 +249,7 @@ jobs:
           compression-level: 0
 
       - name: Record bundle artifact metadata
+        if: inputs.upload_artifact == true
         env:
           ARTIFACT_ID: ${{ steps.upload-bundles.outputs.artifact-id }}
           ARTIFACT_DIGEST: ${{ steps.upload-bundles.outputs.artifact-digest }}

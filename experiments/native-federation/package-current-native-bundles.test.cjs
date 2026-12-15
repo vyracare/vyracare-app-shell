@@ -59,6 +59,24 @@ test('packages exactly the five native outputs with commit provenance and verifi
   });
 });
 
+test('places a flat remoteEntry.json build output under the native package root', async () => {
+  await withFixture(async ({ sources, output }) => {
+    const dashboard = path.join(sources, 'vyracare-app-dashboard-mfe', 'dist', 'native-dashboard', 'browser');
+    const native = path.join(dashboard, 'native');
+    await fs.rename(path.join(native, 'remoteEntry.json'), path.join(dashboard, 'remoteEntry.json'));
+    await fs.rename(path.join(native, 'remoteEntry.js'), path.join(dashboard, 'remoteEntry.js'));
+    await fs.rmdir(native);
+
+    const summary = await packageNativeBundles(sources, output, sourceManifest);
+    assert.equal(await fs.readFile(path.join(output, 'dashboard', 'native', 'remoteEntry.json'), 'utf8'), JSON.stringify({ name: 'dashboard' }));
+    assert.equal(await fs.readFile(path.join(output, 'dashboard', 'native', 'remoteEntry.js'), 'utf8'), "export const name = 'dashboard';");
+    assert.equal(summary[0].outputPath, 'vyracare-app-dashboard-mfe/dist/native-dashboard');
+    assert.equal(summary[0].bundleDirectory, 'browser');
+    assert.equal(summary[0].remoteEntrySourcePath, 'browser/remoteEntry.json');
+    assert.equal(summary[0].remoteEntryPackagedPath, 'native/remoteEntry.json');
+  });
+});
+
 test('rejects missing, duplicate, or malformed source-head entries', () => {
   assert.throws(() => validateSourceManifest({ schemaVersion: 1, packages: [] }), /exactly the five/);
   const malformed = structuredClone(sourceManifest);
