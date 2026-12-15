@@ -37,3 +37,9 @@ O ponteiro local usa a porta 4305; as configuracoes dev, hml e production mantem
 ## Cinco remotos na mesma sessao
 
 Sirva o shell e os cinco pacotes dev com `serve.cjs`, configurando as variaveis `NF_DASHBOARD_BROWSER`, `NF_USER_BROWSER`, `NF_PROFILE_BROWSER`, `NF_PROCEEDINGS_BROWSER` e `NF_FINANCE_BROWSER`. `all-remotes-smoke.cjs` abre dashboard, pacientes, funcionarios, procedimentos e financeiro na mesma sessao sintetica e retorna ao dashboard. O teste bloqueia a rede externa ou simula respostas GET e nao envia dados. Ele valida navegacao local e carregamento compartilhado, nao autenticacao, permissao de APIs, persistencia, CDN, cache ou dispositivo instalado.
+
+### Rollback financeiro local
+
+`finance-rollback-smoke.cjs` usa somente servidores HTTP em loopback, ponteiros em memória, JWT sintético e respostas GET simuladas. Informe quatro diretórios de browser existentes em `NF_SHELL_BROWSER`, `NF_DASHBOARD_BROWSER`, `NF_FINANCE_OLD_BROWSER` e `NF_FINANCE_NEW_BROWSER`; disponibilize `playwright-core` via `NODE_PATH` e configure `CHROME_PATH` se necessário. O ensaio abre uma versão financeira anterior, troca para a nova, retorna à anterior e verifica que uma aba já aberta permanece funcional e que a versão nova continua acessível. Os prefixos têm valores sintéticos e não comprovam a proveniência dos pacotes.
+
+O ensaio não verifica S3, CloudFront, ETag, autorização de API, armazenamento financeiro, autenticação real nem rollback implantado. Preserve os artefatos e evidências conforme o processo de CI antes de usá-lo para decisões de entrega.
