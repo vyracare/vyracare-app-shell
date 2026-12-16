@@ -19,26 +19,29 @@ test('maps versioned native URLs to the native directory inside the bundle root'
   assert.equal(mapRequestPath('/dashboard', { isRemote: false }), '/dashboard');
 });
 
-test('serves the flat packaged native entry and its relative module from a remote bundle root', async (t) => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'native-remote-serve-'));
-  t.after(() => fs.rm(root, { recursive: true, force: true }));
-  await fs.mkdir(path.join(root, 'native'));
-  await fs.writeFile(path.join(root, 'native', 'remoteEntry.json'), '{"entry":"remoteEntry.js"}', 'utf8');
-  await fs.writeFile(path.join(root, 'native', 'remoteEntry.js'), 'export const remote = true;', 'utf8');
+for (const [layout, directory] of [['package root', 'native'], ['native directory', '']]) {
+  test(`serves the versioned native entry and relative module from a ${layout}`, async (t) => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'native-remote-serve-'));
+    t.after(() => fs.rm(root, { recursive: true, force: true }));
+    const entryDirectory = path.join(root, directory);
+    if (directory) await fs.mkdir(entryDirectory);
+    await fs.writeFile(path.join(entryDirectory, 'remoteEntry.json'), '{"entry":"remoteEntry.js"}', 'utf8');
+    await fs.writeFile(path.join(entryDirectory, 'remoteEntry.js'), 'export const remote = true;', 'utf8');
 
-  const server = http.createServer(createStaticHandler(root, { isRemote: true }));
-  t.after(() => new Promise(resolve => server.close(resolve)));
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const base = `http://127.0.0.1:${server.address().port}`;
+    const server = http.createServer(createStaticHandler(root, { isRemote: true }));
+    t.after(() => new Promise(resolve => server.close(resolve)));
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    const base = `http://127.0.0.1:${server.address().port}`;
 
-  const entry = await fetch(`${base}${releasePrefix}remoteEntry.json`);
-  assert.equal(entry.status, 200);
-  assert.equal(await entry.text(), '{"entry":"remoteEntry.js"}');
+    const entry = await fetch(`${base}${releasePrefix}remoteEntry.json`);
+    assert.equal(entry.status, 200);
+    assert.equal(await entry.text(), '{"entry":"remoteEntry.js"}');
 
-  const module = await fetch(`${base}${releasePrefix}remoteEntry.js`);
-  assert.equal(module.status, 200);
-  assert.equal(await module.text(), 'export const remote = true;');
-});
+    const module = await fetch(`${base}${releasePrefix}remoteEntry.js`);
+    assert.equal(module.status, 200);
+    assert.equal(await module.text(), 'export const remote = true;');
+  });
+}
 
 test('still serves the current pointer without caching it', async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'native-remote-pointer-'));
