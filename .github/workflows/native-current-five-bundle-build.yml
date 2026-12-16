@@ -10,6 +10,14 @@ on:
       - experiments/native-federation/serve.cjs
       - experiments/native-federation/serve.test.cjs
       - experiments/native-federation/all-remotes-smoke.cjs
+      - experiments/native-federation/webpack-serve.cjs
+      - experiments/native-federation/webpack-smoke-targets.cjs
+      - experiments/native-federation/webpack-smoke-targets.test.cjs
+      - experiments/native-federation/webpack-all-remotes-smoke.cjs
+      - src/app/app.routes.ts
+      - src/app/federation/dashboard-loader.ts
+      - src/app/federation/dashboard-loader.spec.ts
+      - src/legacy-pilot.ts
       - .github/workflows/native-current-five-bundle-build.yml
   workflow_dispatch:
     inputs:
@@ -38,9 +46,9 @@ jobs:
         with:
           node-version: 24.15.0
       - name: Test audits, bundle provenance, and native static path mapping without network
-        run: node --test experiments/native-federation/audit-current-develop-heads.test.cjs experiments/native-federation/package-current-native-bundles.test.cjs experiments/native-federation/serve.test.cjs
-      - name: Check the Chromium smoke script syntax
-        run: node --check experiments/native-federation/all-remotes-smoke.cjs
+        run: node --test experiments/native-federation/audit-current-develop-heads.test.cjs experiments/native-federation/package-current-native-bundles.test.cjs experiments/native-federation/serve.test.cjs experiments/native-federation/webpack-smoke-targets.test.cjs
+      - name: Check the Chromium smoke scripts syntax
+        run: node --check experiments/native-federation/all-remotes-smoke.cjs && node --check experiments/native-federation/webpack-serve.cjs && node --check experiments/native-federation/webpack-smoke-targets.cjs && node --check experiments/native-federation/webpack-all-remotes-smoke.cjs
 
   capture-develop-heads:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/experiment/native-five-remote-ci'
@@ -179,6 +187,9 @@ jobs:
             (cd "$GITHUB_WORKSPACE/native-current-sources/$repository" && npm rebuild --foreground-scripts)
           done
 
+      - name: Test Native preference and Webpack dashboard fallback
+        run: npx --no-install jest --runInBand --coverage=false src/app/federation/dashboard-loader.spec.ts
+
       - name: Build the shell for the isolated browser smoke
         run: |
           set -euo pipefail
@@ -245,6 +256,13 @@ jobs:
             printf '%s: verified %s files in a local plan\n' "$name" "$(jq -r '.files | length' "$dual/publication-plans/$name.json")"
           done < <(jq -r '.packages[] | [.name, .repository, .developHead] | @tsv' "$dual/source-heads.json")
 
+      - name: Build shell with the Dev Webpack remote configuration
+        if: inputs.plan_dual_release == true
+        run: |
+          set -euo pipefail
+          npx --no-install ng build --configuration dev --output-path "$RUNNER_TEMP/webpack-shell"
+          test -f "$RUNNER_TEMP/webpack-shell/browser/index.html"
+
       - name: Install isolated Chromium driver
         run: npm install --prefix "$RUNNER_TEMP/native-browser" --no-save --ignore-scripts --no-package-lock --registry=https://registry.npmjs.org playwright-core@1.65.1
 
@@ -268,6 +286,50 @@ jobs:
           if [ "$ready" != true ]; then cat "$RUNNER_TEMP/native-serve.log"; exit 1; fi
           node experiments/native-federation/all-remotes-smoke.cjs
           node experiments/native-federation/finance-smoke.cjs
+
+      - name: Exercise the five Webpack remotes in isolated Chromium
+        if: inputs.plan_dual_release == true
+        shell: bash
+        env:
+          NF_SHELL_BROWSER: ${{ runner.temp }}/webpack-shell/browser
+          NF_DASHBOARD_BROWSER: ${{ runner.temp }}/dual-current-packages/dashboard
+          NF_USER_BROWSER: ${{ runner.temp }}/dual-current-packages/user
+          NF_PROFILE_BROWSER: ${{ runner.temp }}/dual-current-packages/profile
+          NF_PROCEEDINGS_BROWSER: ${{ runner.temp }}/dual-current-packages/proceedings
+          NF_FINANCE_BROWSER: ${{ runner.temp }}/dual-current-packages/finance
+          WEBPACK_DASHBOARD_BROWSER: ${{ runner.temp }}/dual-current-packages/dashboard
+          WEBPACK_USER_BROWSER: ${{ runner.temp }}/dual-current-packages/user
+          WEBPACK_PROFILE_BROWSER: ${{ runner.temp }}/dual-current-packages/profile
+          WEBPACK_PROCEEDINGS_BROWSER: ${{ runner.temp }}/dual-current-packages/proceedings
+          WEBPACK_FINANCE_BROWSER: ${{ runner.temp }}/dual-current-packages/finance
+          WEBPACK_SHELL_ORIGIN: http://127.0.0.1:4300
+          NODE_PATH: ${{ runner.temp }}/native-browser/node_modules
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          node experiments/native-federation/serve.cjs > "$RUNNER_TEMP/webpack-shell-serve.log" 2>&1 &
+          shell_pid=$!
+          node experiments/native-federation/webpack-serve.cjs > "$RUNNER_TEMP/webpack-remotes-serve.log" 2>&1 &
+          remotes_pid=$!
+          cleanup() {
+            kill "$shell_pid" "$remotes_pid" 2>/dev/null || true
+            wait "$shell_pid" "$remotes_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          ready=false
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4300/ >/dev/null && curl -fsS http://127.0.0.1:4201/remoteEntry.js >/dev/null; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then
+            cat "$RUNNER_TEMP/webpack-shell-serve.log" "$RUNNER_TEMP/webpack-remotes-serve.log"
+            exit 1
+          fi
+          for port in 4202 4203 4204 4205; do curl -fsS "http://127.0.0.1:$port/remoteEntry.js" >/dev/null; done
+          node experiments/native-federation/webpack-all-remotes-smoke.cjs
 
       - name: Record validation without artifact upload
         if: inputs.upload_artifact != true

@@ -3,6 +3,7 @@ import { inject } from '@angular/core';
 import { loadLegacyRemote as loadRemoteModule } from '../legacy-pilot';
 import { NATIVE_FEDERATION } from './federation/native-runtime.token';
 import { resolveNativeRelease } from './federation/release-resolver';
+import { loadDashboardRoutes, shouldUseLegacyDashboard } from './federation/dashboard-loader';
 import { AuthGuard, AuthMatchGuard } from './guards/auth.guard';
 import { FinanceGuard, FinanceMatchGuard } from './guards/finance.guard';
 import { TenantContextGuard } from './guards/tenant-context.guard';
@@ -64,12 +65,13 @@ export const routes: Routes = [
     canActivate: [AuthGuard],
     loadChildren: () => {
       const runtime = inject(NATIVE_FEDERATION, { optional: true });
-      return (runtime ? runtime.loadRemoteModule<{ ROUTES?: Routes; routes?: Routes }>('vyracare-app-dashboard-mfe', './Routes') : Promise.reject(new Error('Native Federation unavailable')))
-        .then((m) => m.ROUTES ?? m.routes ?? [])
-        .catch((err) => {
-          console.error('Nao foi possivel carregar o dashboard remoto', err);
-          return [{ path: '**', component: ErrorComponent }];
-        });
+      return loadDashboardRoutes({
+        useLegacy: shouldUseLegacyDashboard(environment),
+        loadLegacy: () => loadRemoteModule({ type: 'module', remoteEntry: environment.dashboardRemoteEntry, exposedModule: './Routes' }),
+        loadNative: () => runtime
+          ? runtime.loadRemoteModule<{ ROUTES?: Routes; routes?: Routes }>('vyracare-app-dashboard-mfe', './Routes')
+          : Promise.reject(new Error('Native Federation unavailable'))
+      });
     }
   },
   {

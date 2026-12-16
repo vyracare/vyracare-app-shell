@@ -2,7 +2,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const shell = path.resolve(__dirname, '../../dist/vyracare-app-shell/browser');
+const shell = path.resolve(process.env.NF_SHELL_BROWSER || path.join(__dirname, '../../dist/vyracare-app-shell/browser'));
 const dashboard = path.resolve(process.env.NF_DASHBOARD_BROWSER || '../dashboard/dist/vyracare-app-dashboard-mfe/browser');
 const user = path.resolve(process.env.NF_USER_BROWSER || '../user/dist/vyracare-app-user-mfe/browser');
 const profile = path.resolve(process.env.NF_PROFILE_BROWSER || '../profile/dist/vyracare-app-profile-mfe/browser');
