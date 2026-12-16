@@ -57,3 +57,25 @@ test('still serves the current pointer without caching it', async (t) => {
     nativeEntry: `http://localhost:${server.address().port}${releasePrefix}remoteEntry.json`,
   });
 });
+
+test('serves Webpack remoteEntry.js from the flat root of a dual package', async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'webpack-remote-serve-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  await fs.writeFile(path.join(root, 'remoteEntry.js'), 'var dashboard = true;', 'utf8');
+  await fs.writeFile(path.join(root, 'main.abc123.js'), 'window.remoteChunkLoaded = true;', 'utf8');
+
+  const server = http.createServer(createStaticHandler(root));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  const entry = await fetch(`${base}/remoteEntry.js`);
+  assert.equal(entry.status, 200);
+  assert.match(entry.headers.get('content-type'), /javascript/);
+  assert.equal(entry.headers.get('access-control-allow-origin'), '*');
+  assert.equal(await entry.text(), 'var dashboard = true;');
+
+  const chunk = await fetch(`${base}/main.abc123.js`);
+  assert.equal(chunk.status, 200);
+  assert.equal(await chunk.text(), 'window.remoteChunkLoaded = true;');
+});

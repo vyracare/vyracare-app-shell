@@ -5,6 +5,7 @@ import { environment } from './environments/environments';
 import { prepareShared } from './app/federation/prepare-shared';
 let instance: ModuleFederation | undefined;
 const remotes = [
+  { name: 'dashboard', entry: environment.dashboardRemoteEntry, type: 'module' },
   { name: 'user', entry: environment.userRemoteEntry, type: 'module' },
   { name: 'profile', entry: environment.profileRemoteEntry, type: 'module' },
   { name: 'proceedings', entry: environment.proceedingsRemoteEntry, type: 'module' },

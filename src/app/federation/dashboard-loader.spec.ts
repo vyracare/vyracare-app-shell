@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { Routes } from '@angular/router';
 import { routes } from '../app.routes';
 import { ErrorComponent } from '../pages/error/error.component';
+import { environment } from '../../environments/environments';
+import { loadDashboardRoutes, shouldUseLegacyDashboard } from './dashboard-loader';
 import { NATIVE_FEDERATION } from './native-runtime.token';
 
 describe('Native Federation dashboard route', () => {
@@ -16,6 +18,22 @@ describe('Native Federation dashboard route', () => {
     TestBed.configureTestingModule({ providers: [{ provide: NATIVE_FEDERATION, useValue: { loadRemoteModule } }] });
     await expect(loadDashboard()).resolves.toBe(expected);
     expect(loadRemoteModule).toHaveBeenCalledWith('vyracare-app-dashboard-mfe', './Routes');
+  });
+
+  it('prefers Webpack only when the Native pointer and fallback entry are empty', () => {
+    expect(shouldUseLegacyDashboard(environment)).toBe(false);
+    expect(shouldUseLegacyDashboard({ dashboardReleasePointerUrl: '', dashboardNativeRemoteEntry: '' })).toBe(true);
+    expect(shouldUseLegacyDashboard({ dashboardReleasePointerUrl: 'https://cdn.example.invalid/pointers/dev/current.json', dashboardNativeRemoteEntry: '' })).toBe(false);
+    expect(shouldUseLegacyDashboard({ dashboardReleasePointerUrl: '', dashboardNativeRemoteEntry: 'https://cdn.example.invalid/remoteEntry.json' })).toBe(false);
+  });
+
+  it('loads the Webpack dashboard when Native Federation is not configured', async () => {
+    const expected: Routes = [{ path: 'webpack-example', component: ErrorComponent }];
+    const loadLegacy = jest.fn().mockResolvedValue({ routes: expected });
+    const loadNative = jest.fn();
+    await expect(loadDashboardRoutes({ useLegacy: true, loadLegacy, loadNative })).resolves.toBe(expected);
+    expect(loadLegacy).toHaveBeenCalledTimes(1);
+    expect(loadNative).not.toHaveBeenCalled();
   });
 
   it('returns the error route when the remote rejects', async () => {
