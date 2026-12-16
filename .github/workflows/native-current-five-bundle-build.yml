@@ -14,6 +14,8 @@ on:
       - experiments/native-federation/webpack-smoke-targets.cjs
       - experiments/native-federation/webpack-smoke-targets.test.cjs
       - experiments/native-federation/webpack-all-remotes-smoke.cjs
+      - experiments/native-federation/prepare-single-remote-release.cjs
+      - experiments/native-federation/prepare-single-remote-release.test.cjs
       - src/app/app.routes.ts
       - src/app/federation/dashboard-loader.ts
       - src/app/federation/dashboard-loader.spec.ts
@@ -46,9 +48,9 @@ jobs:
         with:
           node-version: 24.15.0
       - name: Test audits, bundle provenance, and native static path mapping without network
-        run: node --test experiments/native-federation/audit-current-develop-heads.test.cjs experiments/native-federation/package-current-native-bundles.test.cjs experiments/native-federation/serve.test.cjs experiments/native-federation/webpack-smoke-targets.test.cjs
+        run: node --test experiments/native-federation/audit-current-develop-heads.test.cjs experiments/native-federation/package-current-native-bundles.test.cjs experiments/native-federation/serve.test.cjs experiments/native-federation/webpack-smoke-targets.test.cjs experiments/native-federation/prepare-single-remote-release.test.cjs
       - name: Check the Chromium smoke scripts syntax
-        run: node --check experiments/native-federation/all-remotes-smoke.cjs && node --check experiments/native-federation/webpack-serve.cjs && node --check experiments/native-federation/webpack-smoke-targets.cjs && node --check experiments/native-federation/webpack-all-remotes-smoke.cjs
+        run: node --check experiments/native-federation/all-remotes-smoke.cjs && node --check experiments/native-federation/webpack-serve.cjs && node --check experiments/native-federation/webpack-smoke-targets.cjs && node --check experiments/native-federation/webpack-all-remotes-smoke.cjs && node --check experiments/native-federation/prepare-single-remote-release.cjs
 
   capture-develop-heads:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/experiment/native-five-remote-ci'
