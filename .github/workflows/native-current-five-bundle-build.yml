@@ -13,6 +13,11 @@ on:
       - .github/workflows/native-current-five-bundle-build.yml
   workflow_dispatch:
     inputs:
+      plan_dual_release:
+        description: Build Webpack too and check the versioned Dev publication plan for each remote.
+        type: boolean
+        required: false
+        default: false
       upload_artifact:
         description: Store the validated bundles as a GitHub Actions artifact; false only validates in the runner.
         type: boolean
@@ -209,6 +214,37 @@ jobs:
             jq -r '.[] | "| \(.name) | `\(.outputPath)/\(.bundleDirectory)` | `\(.remoteEntrySourcePath)` | `\(.remoteEntryPackagedPath)` | \(.fileCount) |"' "$RUNNER_TEMP/native-package-summary.json"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Checkout the shared dual-package and publication tools
+        if: inputs.plan_dual_release == true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: vyracare/vyracare-infra-pipes-angular
+          ref: 36ca435c5902534a0da6aa5128bb3f0a67be5d54
+          path: .dual-release-tools
+          persist-credentials: false
+
+      - name: Build Webpack and validate both formats against the versioned Dev publication plan
+        if: inputs.plan_dual_release == true
+        run: |
+          set -euo pipefail
+          tools="$GITHUB_WORKSPACE/.dual-release-tools/scripts"
+          dual="$RUNNER_TEMP/dual-current-packages"
+          mkdir -p "$dual/publication-plans"
+          cp "$RUNNER_TEMP/native-source-heads.json" "$dual/source-heads.json"
+          while IFS="$(printf '\t')" read -r name repository commit; do
+            project="vyracare-app-$name-mfe"
+            test "$repository" = "$project"
+            source="$GITHUB_WORKSPACE/native-current-sources/$project"
+            test "$(git -C "$source" rev-parse HEAD)" = "$commit"
+            (cd "$source" && npx --no-install ng build --configuration dev)
+            node "$tools/package-dual.cjs" "$source/dist/$project" \
+              "$RUNNER_TEMP/native-current-packages/$name/native" "$dual/$name" "$commit" dev
+            node "$tools/verify-environment-bundle.cjs" "$dual/$name" "$source/src/environments/environments.dev.ts"
+            node "$tools/plan-versioned-release.cjs" "$dual/$name" "$commit" dev https://native-dev.example.invalid \
+              > "$dual/publication-plans/$name.json"
+            printf '%s: verified %s files in a local plan\n' "$name" "$(jq -r '.files | length' "$dual/publication-plans/$name.json")"
+          done < <(jq -r '.packages[] | [.name, .repository, .developHead] | @tsv' "$dual/source-heads.json")
+
       - name: Install isolated Chromium driver
         run: npm install --prefix "$RUNNER_TEMP/native-browser" --no-save --ignore-scripts --no-package-lock --registry=https://registry.npmjs.org playwright-core@1.65.1
 
@@ -217,11 +253,11 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/native-browser/node_modules
           CHROME_PATH: /usr/bin/google-chrome
-          NF_DASHBOARD_BROWSER: ${{ runner.temp }}/native-current-packages/dashboard
-          NF_USER_BROWSER: ${{ runner.temp }}/native-current-packages/user
-          NF_PROFILE_BROWSER: ${{ runner.temp }}/native-current-packages/profile
-          NF_PROCEEDINGS_BROWSER: ${{ runner.temp }}/native-current-packages/proceedings
-          NF_FINANCE_BROWSER: ${{ runner.temp }}/native-current-packages/finance
+          NF_DASHBOARD_BROWSER: ${{ runner.temp }}/${{ inputs.plan_dual_release && 'dual-current-packages' || 'native-current-packages' }}/dashboard
+          NF_USER_BROWSER: ${{ runner.temp }}/${{ inputs.plan_dual_release && 'dual-current-packages' || 'native-current-packages' }}/user
+          NF_PROFILE_BROWSER: ${{ runner.temp }}/${{ inputs.plan_dual_release && 'dual-current-packages' || 'native-current-packages' }}/profile
+          NF_PROCEEDINGS_BROWSER: ${{ runner.temp }}/${{ inputs.plan_dual_release && 'dual-current-packages' || 'native-current-packages' }}/proceedings
+          NF_FINANCE_BROWSER: ${{ runner.temp }}/${{ inputs.plan_dual_release && 'dual-current-packages' || 'native-current-packages' }}/finance
         run: |
           set -euo pipefail
           node experiments/native-federation/serve.cjs > "$RUNNER_TEMP/native-serve.log" 2>&1 &
@@ -242,13 +278,13 @@ jobs:
             echo 'The five packages were validated in runner storage and were not uploaded.'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Store immutable native bundles and source manifest
+      - name: Store immutable bundles and source manifest
         if: inputs.upload_artifact == true
         id: upload-bundles
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: native-five-current-develop-${{ github.run_id }}
-          path: ${{ runner.temp }}/native-current-packages
+          name: ${{ inputs.plan_dual_release && 'dual' || 'native' }}-five-current-develop-${{ github.run_id }}
+          path: ${{ runner.temp }}/${{ inputs.plan_dual_release && 'dual-current-packages' || 'native-current-packages' }}
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
