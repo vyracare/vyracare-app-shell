@@ -7,6 +7,9 @@ on:
       - experiments/native-federation/audit-current-develop-heads.test.cjs
       - experiments/native-federation/package-current-native-bundles.cjs
       - experiments/native-federation/package-current-native-bundles.test.cjs
+      - experiments/native-federation/serve.cjs
+      - experiments/native-federation/serve.test.cjs
+      - experiments/native-federation/all-remotes-smoke.cjs
       - .github/workflows/native-current-five-bundle-build.yml
   workflow_dispatch:
     inputs:
@@ -29,8 +32,10 @@ jobs:
       - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
         with:
           node-version: 24.15.0
-      - name: Test current-head audit and bundle provenance without network
-        run: node --test experiments/native-federation/audit-current-develop-heads.test.cjs experiments/native-federation/package-current-native-bundles.test.cjs
+      - name: Test audits, bundle provenance, and native static path mapping without network
+        run: node --test experiments/native-federation/audit-current-develop-heads.test.cjs experiments/native-federation/package-current-native-bundles.test.cjs experiments/native-federation/serve.test.cjs
+      - name: Check the Chromium smoke script syntax
+        run: node --check experiments/native-federation/all-remotes-smoke.cjs
 
   capture-develop-heads:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/experiment/native-five-remote-ci'
