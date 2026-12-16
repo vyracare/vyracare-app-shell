@@ -10,16 +10,19 @@ const proceedings = path.resolve(process.env.NF_PROCEEDINGS_BROWSER || '../proce
 const finance = path.resolve(process.env.NF_FINANCE_BROWSER || '../finance/dist/vyracare-app-finance-mfe/browser');
 const releasePrefix = `/releases/dev/${'a'.repeat(40)}/${'b'.repeat(64)}/native/`;
 
-function mapRequestPath(pathname, { isRemote = false, prefix = releasePrefix } = {}) {
+function mapRequestPath(pathname, { isRemote = false, prefix = releasePrefix, nativeDirectory = '/native' } = {}) {
   if (!isRemote || !pathname.startsWith(prefix)) return pathname;
 
-  // The pointer URL includes `/native/`, while the immutable package root is
-  // the parent of that directory. Keep the suffix under its `native/` folder.
-  return `/native/${pathname.slice(prefix.length)}`;
+  return `${nativeDirectory}/${pathname.slice(prefix.length)}`;
 }
 
 function createStaticHandler(root, { isRemote = false, prefix = releasePrefix } = {}) {
   const resolvedRoot = path.resolve(root);
+  // The pinned archive workflow passes the native directory itself. The
+  // current-build workflow passes its parent, which contains native/.
+  const nativeDirectory = isRemote && fs.existsSync(path.join(resolvedRoot, 'remoteEntry.json'))
+    ? ''
+    : '/native';
   return (req, res) => {
     const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -29,7 +32,7 @@ function createStaticHandler(root, { isRemote = false, prefix = releasePrefix } 
       return res.end(JSON.stringify({ nativeEntry: `http://localhost:${req.socket.localPort}${prefix}remoteEntry.json` }));
     }
 
-    const route = mapRequestPath(pathname, { isRemote, prefix });
+    const route = mapRequestPath(pathname, { isRemote, prefix, nativeDirectory });
     let file = path.resolve(resolvedRoot, `.${route}`);
     if (!file.startsWith(`${resolvedRoot}${path.sep}`) && file !== resolvedRoot) {
       res.writeHead(403).end();
