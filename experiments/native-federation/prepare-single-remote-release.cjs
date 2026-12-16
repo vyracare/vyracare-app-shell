@@ -4,6 +4,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const zlib = require('node:zlib');
 
 const REMOTES = Object.freeze({
   dashboard: 'vyracare-app-dashboard-mfe',
@@ -14,10 +15,169 @@ const REMOTES = Object.freeze({
 });
 const SHA_PATTERN = /^[0-9a-f]{40}$/i;
 const DIGEST_PATTERN = /^[0-9a-f]{64}$/i;
+const MAX_ARCHIVE_ENTRIES = 20000;
+const MAX_ARCHIVE_FILE_BYTES = 128 * 1024 * 1024;
+const MAX_ARCHIVE_TOTAL_BYTES = 512 * 1024 * 1024;
+const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, index) => {
+  let value = index;
+  for (let bit = 0; bit < 8; bit += 1) value = value & 1 ? (value >>> 1) ^ 0xedb88320 : value >>> 1;
+  return value >>> 0;
+});
 
 function isWithin(parent, child) {
   const relative = path.relative(parent, child);
   return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative));
+}
+
+function crc32(contents) {
+  let value = 0xffffffff;
+  for (const byte of contents) value = CRC_TABLE[(value ^ byte) & 0xff] ^ (value >>> 8);
+  return (value ^ 0xffffffff) >>> 0;
+}
+
+function checkedRange(buffer, offset, length, description) {
+  if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(length) || offset < 0 || length < 0 || offset + length > buffer.length) {
+    throw new Error(`Invalid ZIP bounds for ${description}.`);
+  }
+}
+
+function zipPath(name) {
+  if (typeof name !== 'string' || !name || name.includes('\\') || name.includes('\0') || name.startsWith('/') || /^[a-z]:/i.test(name)) {
+    throw new Error('ZIP contains an unsafe path.');
+  }
+  const isDirectory = name.endsWith('/');
+  const normalized = isDirectory ? name.slice(0, -1) : name;
+  if (!normalized || normalized.split('/').some(segment => !segment || segment === '.' || segment === '..')) {
+    throw new Error('ZIP contains a path traversal or empty path segment.');
+  }
+  return { path: normalized, isDirectory };
+}
+
+function readZipEntries(archive) {
+  const minimumEndRecord = 22;
+  const firstCandidate = Math.max(0, archive.length - minimumEndRecord - 0xffff);
+  let endRecordOffset = -1;
+  for (let offset = archive.length - minimumEndRecord; offset >= firstCandidate; offset -= 1) {
+    if (archive.readUInt32LE(offset) === 0x06054b50) {
+      const commentLength = archive.readUInt16LE(offset + 20);
+      if (offset + minimumEndRecord + commentLength === archive.length) {
+        endRecordOffset = offset;
+        break;
+      }
+    }
+  }
+  if (endRecordOffset < 0) throw new Error('ZIP end-of-central-directory record was not found.');
+  if (archive.readUInt16LE(endRecordOffset + 4) !== 0 || archive.readUInt16LE(endRecordOffset + 6) !== 0
+    || archive.readUInt16LE(endRecordOffset + 8) !== archive.readUInt16LE(endRecordOffset + 10)) {
+    throw new Error('Multi-disk ZIP archives are not supported.');
+  }
+  const entryCount = archive.readUInt16LE(endRecordOffset + 10);
+  const centralSize = archive.readUInt32LE(endRecordOffset + 12);
+  const centralOffset = archive.readUInt32LE(endRecordOffset + 16);
+  if (entryCount === 0xffff || centralSize === 0xffffffff || centralOffset === 0xffffffff) {
+    throw new Error('ZIP64 archives are not supported by this adapter.');
+  }
+  if (entryCount > MAX_ARCHIVE_ENTRIES) throw new Error('ZIP contains too many entries.');
+  checkedRange(archive, centralOffset, centralSize, 'central directory');
+  if (centralOffset + centralSize !== endRecordOffset) throw new Error('ZIP central directory offsets are inconsistent.');
+
+  const entries = new Map();
+  const seenPaths = new Set();
+  const localRanges = [];
+  let totalUncompressedBytes = 0;
+  let offset = centralOffset;
+  for (let index = 0; index < entryCount; index += 1) {
+    checkedRange(archive, offset, 46, 'central directory entry');
+    if (archive.readUInt32LE(offset) !== 0x02014b50) throw new Error('Invalid ZIP central directory entry.');
+    const madeByPlatform = archive.readUInt16LE(offset + 4) >>> 8;
+    const flags = archive.readUInt16LE(offset + 8);
+    const method = archive.readUInt16LE(offset + 10);
+    const expectedCrc = archive.readUInt32LE(offset + 16);
+    const compressedSize = archive.readUInt32LE(offset + 20);
+    const uncompressedSize = archive.readUInt32LE(offset + 24);
+    const nameLength = archive.readUInt16LE(offset + 28);
+    const extraLength = archive.readUInt16LE(offset + 30);
+    const commentLength = archive.readUInt16LE(offset + 32);
+    const diskStart = archive.readUInt16LE(offset + 34);
+    const externalAttributes = archive.readUInt32LE(offset + 38);
+    const localOffset = archive.readUInt32LE(offset + 42);
+    const recordLength = 46 + nameLength + extraLength + commentLength;
+    checkedRange(archive, offset, recordLength, 'central directory metadata');
+    if (diskStart !== 0 || compressedSize === 0xffffffff || uncompressedSize === 0xffffffff || localOffset === 0xffffffff) {
+      throw new Error('ZIP64 or multi-disk entry metadata is not supported.');
+    }
+    if ((flags & 0x41) !== 0) throw new Error('Encrypted ZIP entries are not supported.');
+    const nameBytes = archive.subarray(offset + 46, offset + 46 + nameLength);
+    const name = nameBytes.toString('utf8');
+    if (!Buffer.from(name, 'utf8').equals(nameBytes)) throw new Error('ZIP entry name is not valid UTF-8.');
+    const safe = zipPath(name);
+    if (seenPaths.has(safe.path)) throw new Error(`ZIP contains a duplicate path: ${safe.path}.`);
+    seenPaths.add(safe.path);
+
+    const unixMode = externalAttributes >>> 16;
+    const unixType = unixMode & 0xf000;
+    if (madeByPlatform === 3 && unixType && ![0x4000, 0x8000].includes(unixType)) {
+      throw new Error(`ZIP contains a non-regular filesystem entry: ${safe.path}.`);
+    }
+    const isDirectory = safe.isDirectory || (madeByPlatform === 3 && unixType === 0x4000) || (madeByPlatform !== 3 && (externalAttributes & 0x10) !== 0);
+    if (isDirectory && (uncompressedSize !== 0 || compressedSize !== 0)) throw new Error(`ZIP directory entry contains data: ${safe.path}.`);
+    if (!isDirectory && (uncompressedSize > MAX_ARCHIVE_FILE_BYTES || totalUncompressedBytes + uncompressedSize > MAX_ARCHIVE_TOTAL_BYTES)) {
+      throw new Error('ZIP exceeds the supported expanded size limits.');
+    }
+    if (![0, 8].includes(method)) throw new Error(`ZIP compression method ${method} is not supported.`);
+    checkedRange(archive, localOffset, 30, 'local file header');
+    if (archive.readUInt32LE(localOffset) !== 0x04034b50) throw new Error(`Invalid ZIP local header for ${safe.path}.`);
+    const localFlags = archive.readUInt16LE(localOffset + 6);
+    const localMethod = archive.readUInt16LE(localOffset + 8);
+    const localCrc = archive.readUInt32LE(localOffset + 14);
+    const localCompressedSize = archive.readUInt32LE(localOffset + 18);
+    const localUncompressedSize = archive.readUInt32LE(localOffset + 22);
+    const localNameLength = archive.readUInt16LE(localOffset + 26);
+    const localExtraLength = archive.readUInt16LE(localOffset + 28);
+    if (localFlags !== flags || localMethod !== method || localNameLength !== nameLength) throw new Error(`ZIP header metadata differs for ${safe.path}.`);
+    checkedRange(archive, localOffset + 30, localNameLength + localExtraLength + compressedSize, `file data for ${safe.path}`);
+    const localName = archive.subarray(localOffset + 30, localOffset + 30 + localNameLength);
+    if (!localName.equals(nameBytes)) throw new Error(`ZIP entry name differs between headers for ${safe.path}.`);
+    const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+    const compressed = archive.subarray(dataStart, dataStart + compressedSize);
+    const dataEnd = dataStart + compressedSize;
+    let localRecordEnd = dataEnd;
+    if ((flags & 0x08) !== 0) {
+      let descriptorStart = dataEnd;
+      if (descriptorStart + 4 <= archive.length && archive.readUInt32LE(descriptorStart) === 0x08074b50) descriptorStart += 4;
+      checkedRange(archive, descriptorStart, 12, `data descriptor for ${safe.path}`);
+      if (archive.readUInt32LE(descriptorStart) !== expectedCrc
+        || archive.readUInt32LE(descriptorStart + 4) !== compressedSize
+        || archive.readUInt32LE(descriptorStart + 8) !== uncompressedSize) {
+        throw new Error(`ZIP data descriptor differs for ${safe.path}.`);
+      }
+      localRecordEnd = descriptorStart + 12;
+    } else if (localCrc !== expectedCrc || localCompressedSize !== compressedSize || localUncompressedSize !== uncompressedSize) {
+      throw new Error(`ZIP local sizes differ from central directory for ${safe.path}.`);
+    }
+    if (localRecordEnd > centralOffset) throw new Error(`ZIP file data overlaps the central directory for ${safe.path}.`);
+    let contents;
+    try {
+      contents = method === 0 ? Buffer.from(compressed) : zlib.inflateRawSync(compressed, { maxOutputLength: MAX_ARCHIVE_FILE_BYTES });
+    } catch {
+      throw new Error(`Unable to decompress ZIP entry ${safe.path}.`);
+    }
+    if (contents.length !== uncompressedSize || crc32(contents) !== expectedCrc) throw new Error(`ZIP integrity check failed for ${safe.path}.`);
+    if (!isDirectory) {
+      totalUncompressedBytes += contents.length;
+      entries.set(safe.path, contents);
+    }
+    localRanges.push({ start: localOffset, end: localRecordEnd, name: safe.path });
+    offset += recordLength;
+  }
+  if (offset !== centralOffset + centralSize) throw new Error('ZIP central directory size does not match its entries.');
+  localRanges.sort((left, right) => left.start - right.start);
+  for (let index = 1; index < localRanges.length; index += 1) {
+    if (localRanges[index - 1].end > localRanges[index].start) {
+      throw new Error(`ZIP local file records overlap: ${localRanges[index - 1].name} and ${localRanges[index].name}.`);
+    }
+  }
+  return entries;
 }
 
 async function listFiles(root) {
@@ -36,17 +196,8 @@ async function listFiles(root) {
   return files;
 }
 
-function safeRelativePath(value) {
-  if (typeof value !== 'string' || !value || value.includes('\\') || path.posix.isAbsolute(value)) return false;
-  const segments = value.split('/');
-  return segments.every(segment => segment && segment !== '.' && segment !== '..');
-}
-
 async function sha256File(filePath) {
-  const hash = crypto.createHash('sha256');
-  const contents = await fs.readFile(filePath);
-  hash.update(contents);
-  return hash.digest('hex');
+  return crypto.createHash('sha256').update(await fs.readFile(filePath)).digest('hex');
 }
 
 async function readRegularJson(filePath, description) {
@@ -57,7 +208,7 @@ async function readRegularJson(filePath, description) {
 
 async function validateBundle(packageRoot, name, repository, commit) {
   const provenancePath = path.join(packageRoot, 'artifact-provenance.json');
-  const provenance = JSON.parse(await fs.readFile(provenancePath, 'utf8'));
+  const provenance = await readRegularJson(provenancePath, `${name} provenance`);
   if (provenance.schemaVersion != null && provenance.schemaVersion !== 1) throw new Error(`Unsupported provenance schema for ${name}.`);
   if (Object.hasOwn(provenance, 'name') && provenance.name !== name) throw new Error(`Provenance remote name mismatch for ${name}.`);
   if (Object.hasOwn(provenance, 'repository') && provenance.repository !== repository) throw new Error(`Provenance repository mismatch for ${name}.`);
@@ -111,7 +262,9 @@ function validatePublicationPlan(plan, name, commit, packageFiles, provenanceDig
       throw new Error(`Dev publication plan contains an unexpected key for ${name}.`);
     }
     const relative = entry.key.slice(expectedPrefix.length + 1);
-    if (!safeRelativePath(relative)) throw new Error(`Dev publication plan contains an unsafe key for ${name}.`);
+    if (!relative || relative.includes('\\') || relative.split('/').some(segment => !segment || segment === '.' || segment === '..')) {
+      throw new Error(`Dev publication plan contains an unsafe key for ${name}.`);
+    }
     planned.push(relative);
   }
   planned.sort();
@@ -121,22 +274,24 @@ function validatePublicationPlan(plan, name, commit, packageFiles, provenanceDig
   return plan;
 }
 
-async function prepareSingleRemoteRelease({ artifactRoot, remoteName, expectedCommit, archivePath, expectedArchiveSha256, outputDirectory, artifactId }) {
+async function prepareSingleRemoteRelease(options) {
+  const acceptedOptions = new Set(['remoteName', 'expectedCommit', 'archivePath', 'expectedArchiveSha256', 'outputDirectory', 'artifactId']);
+  for (const key of Object.keys(options || {})) {
+    if (!acceptedOptions.has(key)) throw new Error(`Unsupported adapter input: ${key}.`);
+  }
+  const { remoteName, expectedCommit, archivePath, expectedArchiveSha256, outputDirectory, artifactId } = options || {};
   if (!Object.hasOwn(REMOTES, remoteName)) throw new Error(`Unsupported remote: ${remoteName}.`);
   if (!SHA_PATTERN.test(expectedCommit || '')) throw new Error('Expected develop commit must be a full 40-character SHA.');
   if (!DIGEST_PATTERN.test(expectedArchiveSha256 || '')) throw new Error('Expected artifact archive digest must be a full SHA-256.');
   const commit = expectedCommit.toLowerCase();
   const resolvedArchive = path.resolve(archivePath);
-  const archiveDigest = await sha256File(resolvedArchive);
+  const archive = await fs.readFile(resolvedArchive);
+  const archiveDigest = crypto.createHash('sha256').update(archive).digest('hex');
   if (archiveDigest !== expectedArchiveSha256.toLowerCase()) throw new Error('Downloaded artifact ZIP SHA-256 does not match the expected digest.');
+  const archiveEntries = readZipEntries(archive);
 
-  const resolvedRoot = path.resolve(artifactRoot);
   const resolvedOutput = path.resolve(outputDirectory);
-  const rootStat = await fs.lstat(resolvedRoot);
-  if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) throw new Error('Aggregate artifact root must be a real directory.');
-  if (isWithin(resolvedRoot, resolvedOutput) || isWithin(resolvedOutput, resolvedArchive)) {
-    throw new Error('Output directory must be outside the extracted artifact and ZIP.');
-  }
+  if (isWithin(resolvedOutput, resolvedArchive)) throw new Error('Output directory must not contain the artifact ZIP.');
   try {
     await fs.lstat(resolvedOutput);
     throw new Error('Output directory already exists; refusing to overwrite it.');
@@ -144,8 +299,10 @@ async function prepareSingleRemoteRelease({ artifactRoot, remoteName, expectedCo
     if (error.code !== 'ENOENT') throw error;
   }
 
-  const sourceHeads = await readRegularJson(path.join(resolvedRoot, 'source-heads.json'), 'Source-head manifest');
-  if (sourceHeads.schemaVersion !== 1 || !Array.isArray(sourceHeads.packages)) throw new Error('Invalid source-head manifest in aggregate artifact.');
+  const sourceHeadsContents = archiveEntries.get('source-heads.json');
+  if (!sourceHeadsContents) throw new Error('ZIP does not contain source-heads.json.');
+  const sourceHeads = JSON.parse(sourceHeadsContents.toString('utf8'));
+  if (sourceHeads.schemaVersion !== 1 || !Array.isArray(sourceHeads.packages)) throw new Error('Invalid source-head manifest in aggregate ZIP.');
   const headMap = new Map(sourceHeads.packages.map(entry => [entry.name, entry]));
   if (sourceHeads.packages.length !== Object.keys(REMOTES).length || headMap.size !== Object.keys(REMOTES).length
     || Object.keys(REMOTES).some(name => !headMap.has(name))) {
@@ -159,24 +316,35 @@ async function prepareSingleRemoteRelease({ artifactRoot, remoteName, expectedCo
   }
   const source = headMap.get(remoteName);
   const repository = REMOTES[remoteName];
-  if (source.repository !== repository || source.ref !== 'develop' || String(source.developHead || '').toLowerCase() !== commit) {
-    throw new Error(`Expected develop SHA does not match the captured ${remoteName} source head.`);
-  }
+  if (String(source.developHead).toLowerCase() !== commit) throw new Error(`Expected develop SHA does not match the captured ${remoteName} source head.`);
 
-  const packageRoot = path.join(resolvedRoot, remoteName);
-  const packageStat = await fs.lstat(packageRoot);
-  if (!packageStat.isDirectory() || packageStat.isSymbolicLink()) throw new Error(`Bundle root for ${remoteName} must be a real directory.`);
-  const { files: packageFiles, provenanceDigest } = await validateBundle(packageRoot, remoteName, repository, commit);
-  const planPath = path.join(resolvedRoot, 'publication-plans', `${remoteName}.json`);
-  const plan = validatePublicationPlan(await readRegularJson(planPath, 'Dev publication plan'), remoteName, commit, [...packageFiles, 'artifact-provenance.json'], provenanceDigest);
+  const packagePrefix = `${remoteName}/`;
+  const packageEntries = [...archiveEntries.entries()].filter(([name]) => name.startsWith(packagePrefix));
+  if (!packageEntries.some(([name]) => name === `${remoteName}/artifact-provenance.json`)) throw new Error(`ZIP has no bundle provenance for ${remoteName}.`);
+  const planPathInZip = `publication-plans/${remoteName}.json`;
+  const planContents = archiveEntries.get(planPathInZip);
+  if (!planContents) throw new Error(`ZIP has no Dev publication plan for ${remoteName}.`);
+  const plan = JSON.parse(planContents.toString('utf8'));
 
   const outputParent = path.dirname(resolvedOutput);
   await fs.mkdir(outputParent, { recursive: true });
   const stagingRoot = await fs.mkdtemp(path.join(outputParent, `.native-release-${remoteName}-`));
   try {
     const bundleOutput = path.join(stagingRoot, 'bundle');
-    await fs.cp(packageRoot, bundleOutput, { recursive: true, errorOnExist: true, force: false });
-    await fs.copyFile(path.join(resolvedRoot, 'source-heads.json'), path.join(stagingRoot, 'source-heads.json'));
+    for (const [name, contents] of packageEntries) {
+      const relative = name.slice(packagePrefix.length);
+      if (!relative || relative.includes('\\') || relative.split('/').some(segment => !segment || segment === '.' || segment === '..')) {
+        throw new Error(`ZIP contains an unsafe ${remoteName} package path.`);
+      }
+      const destination = path.join(bundleOutput, ...relative.split('/'));
+      await fs.mkdir(path.dirname(destination), { recursive: true });
+      await fs.writeFile(destination, contents, { flag: 'wx' });
+    }
+    const packageStat = await fs.lstat(bundleOutput);
+    if (!packageStat.isDirectory() || packageStat.isSymbolicLink()) throw new Error(`Bundle root for ${remoteName} must be a real directory.`);
+    const { files: packageFiles, provenanceDigest } = await validateBundle(bundleOutput, remoteName, repository, commit);
+    validatePublicationPlan(plan, remoteName, commit, [...packageFiles, 'artifact-provenance.json'], provenanceDigest);
+    await fs.writeFile(path.join(stagingRoot, 'source-heads.json'), sourceHeadsContents);
     await fs.writeFile(path.join(stagingRoot, 'publication-plan.json'), `${JSON.stringify(plan, null, 2)}\n`, 'utf8');
     const receipt = {
       schemaVersion: 1,
@@ -202,11 +370,11 @@ async function prepareSingleRemoteRelease({ artifactRoot, remoteName, expectedCo
 }
 
 async function main() {
-  if (process.argv.length !== 9) {
-    throw new Error('Usage: prepare-single-remote-release.cjs <aggregate-root> <remote> <expected-develop-sha> <artifact.zip> <expected-zip-sha256> <output-directory> <artifact-id>');
+  if (process.argv.length !== 8) {
+    throw new Error('Usage: prepare-single-remote-release.cjs <remote> <expected-develop-sha> <artifact.zip> <expected-zip-sha256> <output-directory> <artifact-id>');
   }
-  const [, , artifactRoot, remoteName, expectedCommit, archivePath, expectedArchiveSha256, outputDirectory, artifactId] = process.argv;
-  const receipt = await prepareSingleRemoteRelease({ artifactRoot, remoteName, expectedCommit, archivePath, expectedArchiveSha256, outputDirectory, artifactId });
+  const [, , remoteName, expectedCommit, archivePath, expectedArchiveSha256, outputDirectory, artifactId] = process.argv;
+  const receipt = await prepareSingleRemoteRelease({ remoteName, expectedCommit, archivePath, expectedArchiveSha256, outputDirectory, artifactId });
   process.stdout.write(`${JSON.stringify(receipt, null, 2)}\n`);
 }
 
@@ -217,4 +385,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { prepareSingleRemoteRelease, validatePublicationPlan };
+module.exports = { prepareSingleRemoteRelease, readZipEntries, validatePublicationPlan };
