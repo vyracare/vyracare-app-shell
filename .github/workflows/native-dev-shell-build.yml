@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/native-dev-shell-build.yml'
       - 'src/environments/environments.dev.ts'
+      - 'src/main.ts'
+      - 'experiments/native-federation/prepare-web-shell-release.cjs'
   workflow_dispatch:
 
 permissions:
@@ -46,5 +48,16 @@ jobs:
         with:
           name: native-dev-shell-${{ github.sha }}
           path: dist/vyracare-app-shell/browser
+          if-no-files-found: error
+          retention-days: 14
+      - name: Prepare the versioned shell web release
+        run: |
+          node experiments/native-federation/prepare-web-shell-release.cjs \
+            dist/vyracare-app-shell/browser "$RUNNER_TEMP/native-web-release" "$GITHUB_SHA"
+      - name: Archive the versioned Dev candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-dev-versioned-web-${{ github.sha }}
+          path: ${{ runner.temp }}/native-web-release
           if-no-files-found: error
           retention-days: 14

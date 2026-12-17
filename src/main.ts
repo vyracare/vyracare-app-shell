@@ -3,7 +3,7 @@ import { initLegacyBridge } from './legacy-pilot';
 import { environment } from './environments/environments';
 import { resolveNativeRelease } from './app/federation/release-resolver';
 
-const options = { hostRemoteEntry: { url: './remoteEntry.json' } };
+const options = { hostRemoteEntry: { url: new URL('./remoteEntry.json', import.meta.url).href } };
 async function start(): Promise<void> {
   let entry: string | null = null;
   try {
