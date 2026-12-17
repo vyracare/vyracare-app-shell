@@ -1,0 +1,63 @@
+name: Build Native shell for the isolated HML pilot
+
+on:
+  push:
+    branches: [experiment/native-hml-bundle-build]
+    paths:
+      - '.github/workflows/native-hml-shell-build.yml'
+      - 'src/environments/environments.hml.ts'
+      - 'src/main.ts'
+      - 'experiments/native-federation/prepare-web-shell-release.cjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        with:
+          node-version: 24.15.0
+      - name: Configure CodeArtifact read credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+      - name: Install shell dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          endpoint="$(aws codeartifact get-repository-endpoint --domain vyracare-design-system --domain-owner 510253726006 --repository vyracare-design-system --format npm --region us-east-1 --query repositoryEndpoint --output text)"
+          token="$(aws codeartifact get-authorization-token --domain vyracare-design-system --domain-owner 510253726006 --region us-east-1 --query authorizationToken --output text)"
+          echo "::add-mask::$token"
+          host="${endpoint#https://}"
+          printf 'registry=https://registry.npmjs.org/\n@vyracare:registry=%s\n//%s:_authToken=%s\n' "$endpoint" "$host" "$token" > .npmrc
+          unset token
+          npm ci --legacy-peer-deps
+      - name: Build the HML configuration
+        run: npx --no-install ng build --configuration hml
+      - name: Archive the compiled HML shell
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-hml-shell-${{ github.sha }}
+          path: dist/vyracare-app-shell/browser
+          if-no-files-found: error
+          retention-days: 14
+      - name: Prepare the versioned shell web release
+        run: |
+          node experiments/native-federation/prepare-web-shell-release.cjs \
+            dist/vyracare-app-shell/browser "$RUNNER_TEMP/native-web-release" "$GITHUB_SHA" hml
+      - name: Archive the versioned HML candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-hml-versioned-web-${{ github.sha }}
+          path: ${{ runner.temp }}/native-web-release
+          if-no-files-found: error
+          retention-days: 14

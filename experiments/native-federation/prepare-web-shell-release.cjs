@@ -43,7 +43,8 @@ function hostedIndex(html, assets, prefix) {
   return htmlWithVersionedAssets;
 }
 
-function prepareRelease(browserDir, outputDir, sourceSha) {
+function prepareRelease(browserDir, outputDir, sourceSha, environment = 'dev') {
+  if (!['dev', 'hml'].includes(environment)) throw new Error('Expected Dev or HML shell release');
   if (!/^[a-f0-9]{40}$/.test(sourceSha || '')) throw new Error('A full source commit is required');
   const assets = readAssets(browserDir);
   const index = assets.get('index.html')?.toString('utf8');
@@ -66,11 +67,11 @@ function prepareRelease(browserDir, outputDir, sourceSha) {
     sha256: digest(assets.get(relative))
   }));
   const packageSha256 = digest(JSON.stringify({ indexSha256: digest(index), files }));
-  const prefix = 'shell-releases/dev/' + sourceSha + '/' + packageSha256;
+  const prefix = 'shell-releases/' + environment + '/' + sourceSha + '/' + packageSha256;
   const indexHtml = hostedIndex(index, assets, prefix);
   const releaseIndex = prefix + '/index.html';
   const plan = {
-    environment: 'dev',
+    environment,
     sourceSha,
     packageSha256,
     releaseIndex,
@@ -92,8 +93,8 @@ function prepareRelease(browserDir, outputDir, sourceSha) {
 
 if (require.main === module) {
   try {
-    const [browserDir, outputDir, sourceSha] = process.argv.slice(2);
-    const plan = prepareRelease(browserDir, outputDir, sourceSha);
+    const [browserDir, outputDir, sourceSha, environment] = process.argv.slice(2);
+    const plan = prepareRelease(browserDir, outputDir, sourceSha, environment);
     console.log('Prepared ' + plan.files.length + ' immutable shell assets plus the release index');
   } catch (error) {
     console.error(error.message);
