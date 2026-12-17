@@ -1,0 +1,126 @@
+name: Build the verified Dev revisions for Native HML
+
+on:
+  push:
+    branches: [experiment/native-hml-bundle-build]
+    paths: ['.github/workflows/native-hml-bundle-build.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build-hml:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - name: dashboard
+            ref: 0be1cff5b93404a8f296fb64686ae421e8ce6113
+            native-target: build
+            native-output: dist/vyracare-app-dashboard-mfe/browser
+            webpack-target: build-webpack
+            webpack-output: dist/webpack-dashboard
+          - name: user
+            ref: 99112c90a2d231d5a9b8a262c7df4485b0dca050
+            native-target: build-native
+            native-output: dist/native-user/browser
+            webpack-target: build
+            webpack-output: dist/vyracare-app-user-mfe
+          - name: profile
+            ref: 29bcd7dd3d6c9d2e0104ae3d1818443f0d0090e0
+            native-target: build-native
+            native-output: dist/native-profile/browser
+            webpack-target: build
+            webpack-output: dist/vyracare-app-profile-mfe
+          - name: proceedings
+            ref: a1b904ad33102ace4e6723bca7db29199830b583
+            native-target: build-native
+            native-output: dist/native-proceedings/browser
+            webpack-target: build
+            webpack-output: dist/vyracare-app-proceedings-mfe
+          - name: finance
+            ref: f4e40cf06125332181aa2e6608e4cd2e93a89177
+            native-target: build-native
+            native-output: dist/native-finance/browser
+            webpack-target: build
+            webpack-output: dist/vyracare-app-finance-mfe
+    steps:
+      - name: Checkout the remote at the revision verified in Dev
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: vyracare/vyracare-app-${{ matrix.name }}-mfe
+          ref: ${{ matrix.ref }}
+          token: ${{ secrets.PAT_TOKEN || github.token }}
+          path: remote
+          persist-credentials: false
+      - name: Checkout the shared package verifier
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: vyracare/vyracare-infra-pipes-angular
+          ref: 36ca435c5902534a0da6aa5128bb3f0a67be5d54
+          path: .dual-release-tools
+          persist-credentials: false
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        with:
+          node-version: 24.15.0
+      - name: Request short lived CodeArtifact npm token
+        id: npm-auth
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: us-east-1
+        run: |
+          set -euo pipefail
+          endpoint="$(aws codeartifact get-repository-endpoint --domain vyracare-design-system --domain-owner 510253726006 --repository vyracare-design-system --format npm --region us-east-1 --query repositoryEndpoint --output text)"
+          token="$(aws codeartifact get-authorization-token --domain vyracare-design-system --domain-owner 510253726006 --region us-east-1 --query authorizationToken --output text)"
+          echo "::add-mask::$token"
+          host="${endpoint#https://}"
+          npmrc="$RUNNER_TEMP/native-codeartifact.npmrc"
+          printf 'registry=https://registry.npmjs.org/\n@vyracare:registry=%s\n//%s:_authToken=%s\n' "$endpoint" "$host" "$token" > "$npmrc"
+          chmod 600 "$npmrc"
+          echo "npmrc=$npmrc" >> "$GITHUB_OUTPUT"
+          unset token
+
+      - name: Install packages without lifecycle scripts
+        working-directory: remote
+        env:
+          NPM_CONFIG_USERCONFIG: ${{ steps.npm-auth.outputs.npmrc }}
+          NPM_CONFIG_AUDIT: 'false'
+          NPM_CONFIG_FUND: 'false'
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$NPM_CONFIG_USERCONFIG"' EXIT
+          npm ci --ignore-scripts --legacy-peer-deps
+      - name: Build both HML entry formats and verify their environment
+        working-directory: remote
+        env:
+          COMPONENT: ${{ matrix.name }}
+          SOURCE_SHA: ${{ matrix.ref }}
+          NATIVE_TARGET: ${{ matrix.native-target }}
+          WEBPACK_TARGET: ${{ matrix.webpack-target }}
+          NATIVE_OUTPUT: ${{ matrix.native-output }}
+          WEBPACK_OUTPUT: ${{ matrix.webpack-output }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          npm rebuild --foreground-scripts
+          project="vyracare-app-$COMPONENT-mfe"
+          npx --no-install ng run "$project:$WEBPACK_TARGET:hml"
+          npx --no-install ng run "$project:$NATIVE_TARGET:hml"
+          tools="$GITHUB_WORKSPACE/.dual-release-tools/scripts"
+          release="$RUNNER_TEMP/hml-release"
+          mkdir -p "$release"
+          node "$tools/package-dual.cjs" "$WEBPACK_OUTPUT" "$NATIVE_OUTPUT" "$release/bundle" "$SOURCE_SHA" hml
+          node "$tools/verify-environment-bundle.cjs" "$release/bundle" src/environments/environments.hml.ts
+          node "$tools/plan-versioned-release.cjs" "$release/bundle" "$SOURCE_SHA" hml https://native-hml.example.invalid \
+            > "$release/publication-plan.json"
+      - name: Save the verified HML package
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-hml-${{ matrix.name }}-${{ matrix.ref }}
+          path: ${{ runner.temp }}/hml-release
+          if-no-files-found: error
+          retention-days: 14
