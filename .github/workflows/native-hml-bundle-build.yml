@@ -1,12 +1,15 @@
-name: Build the verified Dev revisions for Native HML
+name: Build verified Native remote bundles
 
 on:
   push:
-    branches: [experiment/native-hml-bundle-build]
+    branches: [experiment/native-hml-bundle-build, experiment/native-production-bundle-build]
     paths: ['.github/workflows/native-hml-bundle-build.yml']
 
 permissions:
   contents: read
+
+env:
+  ANGULAR_RELEASE_ENV: ${{ github.ref_name == 'experiment/native-production-bundle-build' && 'production' || 'hml' }}
 
 jobs:
   build-hml:
@@ -48,7 +51,7 @@ jobs:
             webpack-target: build
             webpack-output: dist/vyracare-app-finance-mfe
     steps:
-      - name: Checkout the remote at the revision verified in Dev
+      - name: Checkout the remote at the verified source revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: vyracare/vyracare-app-${{ matrix.name }}-mfe
@@ -94,7 +97,7 @@ jobs:
           set -euo pipefail
           trap 'rm -f "$NPM_CONFIG_USERCONFIG"' EXIT
           npm ci --ignore-scripts --legacy-peer-deps
-      - name: Build both HML entry formats and verify their environment
+      - name: Build both entry formats and verify their environment
         working-directory: remote
         env:
           COMPONENT: ${{ matrix.name }}
@@ -108,19 +111,21 @@ jobs:
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           npm rebuild --foreground-scripts
           project="vyracare-app-$COMPONENT-mfe"
-          npx --no-install ng run "$project:$WEBPACK_TARGET:hml"
-          npx --no-install ng run "$project:$NATIVE_TARGET:hml"
+          npx --no-install ng run "$project:$WEBPACK_TARGET:$ANGULAR_RELEASE_ENV"
+          npx --no-install ng run "$project:$NATIVE_TARGET:$ANGULAR_RELEASE_ENV"
           tools="$GITHUB_WORKSPACE/.dual-release-tools/scripts"
-          release="$RUNNER_TEMP/hml-release"
+          release="$RUNNER_TEMP/native-release"
           mkdir -p "$release"
-          node "$tools/package-dual.cjs" "$WEBPACK_OUTPUT" "$NATIVE_OUTPUT" "$release/bundle" "$SOURCE_SHA" hml
-          node "$tools/verify-environment-bundle.cjs" "$release/bundle" src/environments/environments.hml.ts
-          node "$tools/plan-versioned-release.cjs" "$release/bundle" "$SOURCE_SHA" hml https://native-hml.example.invalid \
+          node "$tools/package-dual.cjs" "$WEBPACK_OUTPUT" "$NATIVE_OUTPUT" "$release/bundle" "$SOURCE_SHA" "$ANGULAR_RELEASE_ENV"
+          config=src/environments/environments.hml.ts
+          if [[ "$ANGULAR_RELEASE_ENV" == production ]]; then config=src/environments/environments.prod.ts; fi
+          node "$tools/verify-environment-bundle.cjs" "$release/bundle" "$config"
+          node "$tools/plan-versioned-release.cjs" "$release/bundle" "$SOURCE_SHA" hml "https://native-$ANGULAR_RELEASE_ENV.example.invalid" \
             > "$release/publication-plan.json"
-      - name: Save the verified HML package
+      - name: Save the verified remote package
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: native-hml-${{ matrix.name }}-${{ matrix.ref }}
-          path: ${{ runner.temp }}/hml-release
+          name: native-${{ env.ANGULAR_RELEASE_ENV }}-${{ matrix.name }}-${{ matrix.ref }}
+          path: ${{ runner.temp }}/native-release
           if-no-files-found: error
           retention-days: 14
