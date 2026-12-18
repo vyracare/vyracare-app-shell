@@ -21,30 +21,35 @@ jobs:
       matrix:
         include:
           - name: dashboard
+            production-api-ids: 'bj6riwfeni,clsyv1me94,e60pd8ki1b,ya4lnham1d'
             ref: 0be1cff5b93404a8f296fb64686ae421e8ce6113
             native-target: build
             native-output: dist/vyracare-app-dashboard-mfe/browser
             webpack-target: build-webpack
             webpack-output: dist/webpack-dashboard
           - name: user
+            production-api-ids: '4uh1kerr9a,bj6riwfeni'
             ref: 99112c90a2d231d5a9b8a262c7df4485b0dca050
             native-target: build-native
             native-output: dist/native-user/browser
             webpack-target: build
             webpack-output: dist/vyracare-app-user-mfe
           - name: profile
+            production-api-ids: 'bj6riwfeni'
             ref: 29bcd7dd3d6c9d2e0104ae3d1818443f0d0090e0
             native-target: build-native
             native-output: dist/native-profile/browser
             webpack-target: build
             webpack-output: dist/vyracare-app-profile-mfe
           - name: proceedings
-            ref: a1b904ad33102ace4e6723bca7db29199830b583
+            production-api-ids: 'ya4lnham1d'
+            ref: 6868867832d5c9f970fd9ca8880d94e212a4eee9
             native-target: build-native
             native-output: dist/native-proceedings/browser
             webpack-target: build
             webpack-output: dist/vyracare-app-proceedings-mfe
           - name: finance
+            production-api-ids: 'e60pd8ki1b'
             ref: f4e40cf06125332181aa2e6608e4cd2e93a89177
             native-target: build-native
             native-output: dist/native-finance/browser
@@ -101,6 +106,7 @@ jobs:
         working-directory: remote
         env:
           COMPONENT: ${{ matrix.name }}
+          PRODUCTION_API_IDS: ${{ matrix.production-api-ids }}
           SOURCE_SHA: ${{ matrix.ref }}
           NATIVE_TARGET: ${{ matrix.native-target }}
           WEBPACK_TARGET: ${{ matrix.webpack-target }}
@@ -118,7 +124,18 @@ jobs:
           mkdir -p "$release"
           node "$tools/package-dual.cjs" "$WEBPACK_OUTPUT" "$NATIVE_OUTPUT" "$release/bundle" "$SOURCE_SHA" "$ANGULAR_RELEASE_ENV"
           config=src/environments/environments.hml.ts
-          if [[ "$ANGULAR_RELEASE_ENV" == production ]]; then config=src/environments/environments.prod.ts; fi
+          if [[ "$ANGULAR_RELEASE_ENV" == production ]]; then
+            config=src/environments/environments.prod.ts
+            node - "$config" <<'NODE'
+          const fs = require('node:fs');
+          const ids = [...fs.readFileSync(process.argv[2], 'utf8').matchAll(/https:\/\/([a-z0-9]+)\.execute-api\.us-east-1\.amazonaws\.com\/api\//g)].map(match => match[1]);
+          const actual = [...new Set(ids)].sort();
+          const expected = process.env.PRODUCTION_API_IDS.split(',').sort();
+          if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+            throw new Error('The bundle configuration does not match the verified production API Gateway IDs');
+          }
+          NODE
+          fi
           node "$tools/verify-environment-bundle.cjs" "$release/bundle" "$config"
           node "$tools/plan-versioned-release.cjs" "$release/bundle" "$SOURCE_SHA" "$ANGULAR_RELEASE_ENV" "https://native-$ANGULAR_RELEASE_ENV.example.invalid" \
             > "$release/publication-plan.json"
