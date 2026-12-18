@@ -120,7 +120,7 @@ jobs:
           config=src/environments/environments.hml.ts
           if [[ "$ANGULAR_RELEASE_ENV" == production ]]; then config=src/environments/environments.prod.ts; fi
           node "$tools/verify-environment-bundle.cjs" "$release/bundle" "$config"
-          node "$tools/plan-versioned-release.cjs" "$release/bundle" "$SOURCE_SHA" hml "https://native-$ANGULAR_RELEASE_ENV.example.invalid" \
+          node "$tools/plan-versioned-release.cjs" "$release/bundle" "$SOURCE_SHA" "$ANGULAR_RELEASE_ENV" "https://native-$ANGULAR_RELEASE_ENV.example.invalid" \
             > "$release/publication-plan.json"
       - name: Save the verified remote package
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
