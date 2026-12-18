@@ -44,7 +44,7 @@ function hostedIndex(html, assets, prefix) {
 }
 
 function prepareRelease(browserDir, outputDir, sourceSha, environment = 'dev') {
-  if (!['dev', 'hml'].includes(environment)) throw new Error('Expected Dev or HML shell release');
+  if (!['dev', 'hml', 'production'].includes(environment)) throw new Error('Expected Dev, HML or production shell release');
   if (!/^[a-f0-9]{40}$/.test(sourceSha || '')) throw new Error('A full source commit is required');
   const assets = readAssets(browserDir);
   const index = assets.get('index.html')?.toString('utf8');
