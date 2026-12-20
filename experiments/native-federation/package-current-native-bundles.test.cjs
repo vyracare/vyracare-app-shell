@@ -19,9 +19,9 @@ const sourceManifest = {
   packages: remotes.map(([name, repository, digit]) => ({
     name,
     repository,
-    ref: 'develop',
+    ref: name === 'finance' ? 'main' : 'develop',
     lockedCommit: `${digit.repeat(40)}`,
-    developHead: `${digit.repeat(40)}`,
+    sourceHead: `${digit.repeat(40)}`,
     matchesLockedCommit: false,
     status: 'historical-pin',
   })),
@@ -80,7 +80,7 @@ test('places a flat remoteEntry.json build output under the native package root'
 test('rejects missing, duplicate, or malformed source-head entries', () => {
   assert.throws(() => validateSourceManifest({ schemaVersion: 1, packages: [] }), /exactly the five/);
   const malformed = structuredClone(sourceManifest);
-  malformed.packages[0].developHead = 'short';
+  malformed.packages[0].sourceHead = 'short';
   assert.throws(() => validateSourceManifest(malformed), /Invalid source-head entry for dashboard/);
 });
 

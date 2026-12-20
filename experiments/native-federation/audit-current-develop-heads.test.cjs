@@ -15,7 +15,7 @@ const lock = {
   ].map(([name, repository, digit]) => ({ name, repository, commit: commit(digit) })),
 };
 
-test('records each current develop SHA and flags historical lock commits without failing', async () => {
+test('records configured source refs and flags historical lock commits without failing', async () => {
   const requests = [];
   const manifest = await createManifest(lock, {
     token: 'test-read-token',
@@ -34,7 +34,10 @@ test('records each current develop SHA and flags historical lock commits without
   assert.ok(requests.every(({ options }) => options.headers.Authorization === 'Bearer test-read-token'));
   assert.equal(manifest.capturedAt, '2026-12-15T12:00:00.000Z');
   assert.equal(manifest.packages[0].status, 'current');
-  assert.equal(manifest.packages[0].developHead, commit('1'));
+  assert.equal(manifest.packages[0].ref, 'develop');
+  assert.equal(manifest.packages[0].sourceHead, commit('1'));
+  assert.equal(manifest.packages[4].ref, 'main');
+  assert.match(requests.find(({ url }) => url.includes('vyracare-app-finance-mfe')).url, /heads\/main$/);
   assert.ok(manifest.packages.slice(1).every(({ status }) => status === 'historical-pin'));
   assert.match(formatSummary(manifest), /Historical lock entries differing from current heads: 4\/5/);
 });
@@ -65,7 +68,7 @@ test('fails closed when a response does not contain a full commit SHA', async ()
   );
 });
 
-test('fails closed when a develop branch moves between the two scans', async () => {
+test('fails closed when a configured source branch moves between the two scans', async () => {
   let requests = 0;
   await assert.rejects(
     createManifest(lock, {
@@ -80,7 +83,7 @@ test('fails closed when a develop branch moves between the two scans', async () 
         };
       },
     }),
-    /vyracare-app-finance-mfe\/develop moved during the audit/,
+    /vyracare-app-finance-mfe\/main moved during the audit/,
   );
   assert.equal(requests, 10);
 });
