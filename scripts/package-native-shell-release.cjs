@@ -32,12 +32,19 @@ function inventory(directory, prefix = '') {
   });
 }
 
-function localAssetReferences(html) {
+function localAssetReferences(html, importMapImports = {}) {
   const references = [];
   for (const tag of html.matchAll(/<(script|link)\s[^>]*>/gi)) {
     const attribute = tag[1].toLowerCase() === 'script' ? 'src' : 'href';
     const value = tag[0].match(new RegExp(`\\b${attribute}\\s*=\\s*(["'])(.*?)\\1`, 'i'))?.[2];
     if (!value || /^(?:https?:|data:|mailto:|\/\/|#)/i.test(value)) continue;
+    const mapped = importMapImports[value];
+    if (typeof mapped === 'string') {
+      const clean = mapped.replace(/^\.\//, '').replace(/^\//, '');
+      if (!safeRelativePath(clean)) throw new Error(`Unsupported import-map asset: ${mapped}`);
+      references.push({ value, clean });
+      continue;
+    }
     const clean = value.replace(/^\.\//, '').replace(/^\//, '');
     if (!safeRelativePath(clean)) throw new Error(`Unsupported local index reference: ${value}`);
     references.push({ value, clean });
@@ -75,6 +82,12 @@ function packageNativeShellRelease(inputDirectory, artifactDirectory, sourceSha,
   }
 
   const originals = new Map(relativeFiles.map(file => [file, fs.readFileSync(path.join(input, file))]));
+  const importMap = relativeFiles.includes('importmap.json')
+    ? JSON.parse(originals.get('importmap.json').toString('utf8'))
+    : { imports: {} };
+  if (!importMap.imports || typeof importMap.imports !== 'object' || Array.isArray(importMap.imports)) {
+    throw new Error('Native output is missing a valid import map');
+  }
   const packageHash = createHash('sha256');
   for (const file of relativeFiles) {
     packageHash.update(file).update('\0').update(digest(originals.get(file))).update('\0');
@@ -83,13 +96,18 @@ function packageNativeShellRelease(inputDirectory, artifactDirectory, sourceSha,
   if (!HASH.test(packageSha256)) throw new Error('Could not compute release package hash');
   const prefix = `shell-releases/${environment}/${sourceSha}/${packageSha256}/`;
   const indexHtml = originals.get('index.html').toString('utf8');
-  const references = localAssetReferences(indexHtml);
+  const references = localAssetReferences(indexHtml, importMap.imports);
   if (references.some(({ clean }) => !fileSet.has(clean))) {
     throw new Error('Native index refers to an asset missing from the build output');
   }
-  const versionedIndex = references.reduce((html, { value, clean }) =>
-    html.replaceAll(value, `/${prefix}${clean}`), indexHtml);
-  const versionedReferences = localAssetReferences(versionedIndex);
+  const uniqueReferences = new Map(references.map(({ value, clean }) => [value, clean]));
+  const versionedIndex = indexHtml.replace(/<(script|link)\s[^>]*>/gi, tag => {
+    const attribute = tag.match(/^<script\s/i) ? 'src' : 'href';
+    const match = tag.match(new RegExp(`\\b${attribute}\\s*=\\s*(["'])(.*?)\\1`, 'i'));
+    const clean = match ? uniqueReferences.get(match[2]) : undefined;
+    return clean ? tag.replace(match[0], `${attribute}=${match[1]}/${prefix}${clean}${match[1]}`) : tag;
+  });
+  const versionedReferences = localAssetReferences(versionedIndex, importMap.imports);
   if (!versionedReferences.every(({ clean }) => clean.startsWith(prefix) && fileSet.has(clean.slice(prefix.length)))) {
     throw new Error('Versioned index references escaped the immutable release prefix');
   }

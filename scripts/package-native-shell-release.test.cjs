@@ -16,7 +16,8 @@ function fixture() {
   fs.writeFileSync(path.join(input, 'main-AB12cd.js'), 'console.log("shell");');
   fs.writeFileSync(path.join(input, 'styles-xy78.css'), 'body { color: #123; }');
   fs.writeFileSync(path.join(input, 'shared-Qw90.js'), 'export const shared = true;');
-  fs.writeFileSync(path.join(input, 'index.html'), '<html><head><link rel="stylesheet" href="styles-xy78.css"></head><body><script src="main-AB12cd.js" type="module"></script></body></html>');
+  fs.writeFileSync(path.join(input, 'index.html'), '<html><head><link rel="modulepreload" href="@angular/core"><link rel="stylesheet" href="styles-xy78.css"></head><body><script src="main-AB12cd.js" type="module"></script></body></html>');
+  fs.writeFileSync(path.join(input, 'importmap.json'), JSON.stringify({ imports: { '@angular/core': 'shared-Qw90.js' } }));
   fs.writeFileSync(path.join(input, 'remoteEntry.json'), JSON.stringify({
     name: 'vyracare-app-shell',
     shared: [{ entries: { '@angular/core': 'shared-Qw90.js' } }]
@@ -36,6 +37,7 @@ test('packages an immutable dev artifact matching the release dispatcher contrac
   assert.equal(plan.files.some(file => file.key === `${prefix}main-AB12cd.js`), true);
   const html = fs.readFileSync(path.join(artifact, ...plan.releaseIndex.split('/')), 'utf8');
   assert.match(html, new RegExp(`/${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}main-AB12cd\\.js`));
+  assert.match(html, new RegExp(`href="/${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}shared-Qw90\\.js"`));
   assert.equal(fs.existsSync(path.join(artifact, 'release-plan.json')), true);
 });
 
