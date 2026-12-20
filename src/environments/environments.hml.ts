@@ -6,11 +6,41 @@ export const environment = {
   proceedingsRemoteEntry: 'https://d2d4tgin9gsc7m.cloudfront.net/remoteEntry.js',
   financeRemoteEntry: 'https://dfbztyfkhd77y.cloudfront.net/remoteEntry.js',
   nativeReleases: {
-    dashboard: { pointerUrl: '', allowedOrigin: '', environment: 'hml' as const, allowInsecureLocalhost: false, fallbackEntry: '' },
-    user: { pointerUrl: '', allowedOrigin: '', environment: 'hml' as const, allowInsecureLocalhost: false, fallbackEntry: '' },
-    profile: { pointerUrl: '', allowedOrigin: '', environment: 'hml' as const, allowInsecureLocalhost: false, fallbackEntry: '' },
-    proceedings: { pointerUrl: '', allowedOrigin: '', environment: 'hml' as const, allowInsecureLocalhost: false, fallbackEntry: '' },
-    finance: { pointerUrl: '', allowedOrigin: '', environment: 'hml' as const, allowInsecureLocalhost: false, fallbackEntry: '' }
+    dashboard: {
+      pointerUrl: 'https://d15yqd5pbrwdud.cloudfront.net/pointers/hml/current.json',
+      allowedOrigin: 'https://d15yqd5pbrwdud.cloudfront.net',
+      environment: 'hml' as const,
+      allowInsecureLocalhost: false,
+      fallbackEntry: ''
+    },
+    user: {
+      pointerUrl: 'https://d2bd6w4o0b92ro.cloudfront.net/pointers/hml/current.json',
+      allowedOrigin: 'https://d2bd6w4o0b92ro.cloudfront.net',
+      environment: 'hml' as const,
+      allowInsecureLocalhost: false,
+      fallbackEntry: ''
+    },
+    profile: {
+      pointerUrl: 'https://d2o78hztoi8xc.cloudfront.net/pointers/hml/current.json',
+      allowedOrigin: 'https://d2o78hztoi8xc.cloudfront.net',
+      environment: 'hml' as const,
+      allowInsecureLocalhost: false,
+      fallbackEntry: ''
+    },
+    proceedings: {
+      pointerUrl: 'https://d2r7wwi7l31m8c.cloudfront.net/pointers/hml/current.json',
+      allowedOrigin: 'https://d2r7wwi7l31m8c.cloudfront.net',
+      environment: 'hml' as const,
+      allowInsecureLocalhost: false,
+      fallbackEntry: ''
+    },
+    finance: {
+      pointerUrl: 'https://d1iy4ytzngbghf.cloudfront.net/pointers/hml/current.json',
+      allowedOrigin: 'https://d1iy4ytzngbghf.cloudfront.net',
+      environment: 'hml' as const,
+      allowInsecureLocalhost: false,
+      fallbackEntry: ''
+    }
   },
   apiUrl: 'https://jkvfvgsw4l.execute-api.us-east-1.amazonaws.com/api/auth',
   appointmentsApiUrl: 'https://dvlrcs8lg0.execute-api.us-east-1.amazonaws.com/api/appointments',

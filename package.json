@@ -10,6 +10,7 @@
     "start:native": "ng run vyracare-app-shell:serve-native",
     "build": "ng build",
     "build:native:dev": "ng run vyracare-app-shell:build-native:dev",
+    "build:native:hml": "ng run vyracare-app-shell:build-native:hml",
     "watch": "ng build --watch --configuration development",
     "test": "jest --runInBand",
     "test:watch": "jest --watch",
