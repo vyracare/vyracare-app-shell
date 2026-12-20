@@ -13,6 +13,13 @@ const REMOTES = Object.freeze({
   proceedings: 'vyracare-app-proceedings-mfe',
   finance: 'vyracare-app-finance-mfe',
 });
+const SOURCE_REFS = Object.freeze({
+  dashboard: 'develop',
+  user: 'develop',
+  profile: 'develop',
+  proceedings: 'develop',
+  finance: 'main',
+});
 const SHA_PATTERN = /^[0-9a-f]{40}$/i;
 const DIGEST_PATTERN = /^[0-9a-f]{64}$/i;
 const MAX_ARCHIVE_ENTRIES = 20000;
@@ -212,7 +219,7 @@ async function validateBundle(packageRoot, name, repository, commit) {
   if (provenance.schemaVersion != null && provenance.schemaVersion !== 1) throw new Error(`Unsupported provenance schema for ${name}.`);
   if (Object.hasOwn(provenance, 'name') && provenance.name !== name) throw new Error(`Provenance remote name mismatch for ${name}.`);
   if (Object.hasOwn(provenance, 'repository') && provenance.repository !== repository) throw new Error(`Provenance repository mismatch for ${name}.`);
-  if (Object.hasOwn(provenance, 'ref') && provenance.ref !== 'develop') throw new Error(`Provenance ref mismatch for ${name}.`);
+  if (Object.hasOwn(provenance, 'ref') && provenance.ref !== SOURCE_REFS[name]) throw new Error(`Provenance ref mismatch for ${name}.`);
   if (Object.hasOwn(provenance, 'buildTarget') && provenance.buildTarget !== 'build:native:dev') throw new Error(`Provenance build target mismatch for ${name}.`);
   if (String(provenance.commit || '').toLowerCase() !== commit) throw new Error(`Bundle commit mismatch for ${name}.`);
   if (provenance.environment !== 'dev' || !provenance.sha256 || typeof provenance.sha256 !== 'object' || Array.isArray(provenance.sha256)) {
@@ -281,7 +288,7 @@ async function prepareSingleRemoteRelease(options) {
   }
   const { remoteName, expectedCommit, archivePath, expectedArchiveSha256, outputDirectory, artifactId } = options || {};
   if (!Object.hasOwn(REMOTES, remoteName)) throw new Error(`Unsupported remote: ${remoteName}.`);
-  if (!SHA_PATTERN.test(expectedCommit || '')) throw new Error('Expected develop commit must be a full 40-character SHA.');
+  if (!SHA_PATTERN.test(expectedCommit || '')) throw new Error('Expected source commit must be a full 40-character SHA.');
   if (!DIGEST_PATTERN.test(expectedArchiveSha256 || '')) throw new Error('Expected artifact archive digest must be a full SHA-256.');
   const commit = expectedCommit.toLowerCase();
   const resolvedArchive = path.resolve(archivePath);
@@ -310,13 +317,13 @@ async function prepareSingleRemoteRelease(options) {
   }
   for (const [name, expectedRepository] of Object.entries(REMOTES)) {
     const entry = headMap.get(name);
-    if (entry.repository !== expectedRepository || entry.ref !== 'develop' || !SHA_PATTERN.test(entry.developHead || '')) {
-      throw new Error(`Invalid captured develop source head for ${name}.`);
+    if (entry.repository !== expectedRepository || entry.ref !== SOURCE_REFS[name] || !SHA_PATTERN.test(entry.sourceHead || '')) {
+      throw new Error(`Invalid captured source head for ${name}.`);
     }
   }
   const source = headMap.get(remoteName);
   const repository = REMOTES[remoteName];
-  if (String(source.developHead).toLowerCase() !== commit) throw new Error(`Expected develop SHA does not match the captured ${remoteName} source head.`);
+  if (String(source.sourceHead).toLowerCase() !== commit) throw new Error(`Expected source SHA does not match the captured ${remoteName} source head.`);
 
   const packagePrefix = `${remoteName}/`;
   const packageEntries = [...archiveEntries.entries()].filter(([name]) => name.startsWith(packagePrefix));
@@ -353,7 +360,7 @@ async function prepareSingleRemoteRelease(options) {
       repository,
       commit,
       environment: 'dev',
-      sourceRef: 'develop',
+      sourceRef: source.ref,
       archiveSha256: archiveDigest,
       planPrefix: plan.prefix,
       planArtifactDigest: plan.artifactDigest,
@@ -371,7 +378,7 @@ async function prepareSingleRemoteRelease(options) {
 
 async function main() {
   if (process.argv.length !== 8) {
-    throw new Error('Usage: prepare-single-remote-release.cjs <remote> <expected-develop-sha> <artifact.zip> <expected-zip-sha256> <output-directory> <artifact-id>');
+    throw new Error('Usage: prepare-single-remote-release.cjs <remote> <expected-source-sha> <artifact.zip> <expected-zip-sha256> <output-directory> <artifact-id>');
   }
   const [, , remoteName, expectedCommit, archivePath, expectedArchiveSha256, outputDirectory, artifactId] = process.argv;
   const receipt = await prepareSingleRemoteRelease({ remoteName, expectedCommit, archivePath, expectedArchiveSha256, outputDirectory, artifactId });
