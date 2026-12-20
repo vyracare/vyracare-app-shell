@@ -1,0 +1,66 @@
+name: Native production shell versioned build
+
+on:
+  push:
+    branches:
+      - native-five-route-loader-20261220
+
+permissions:
+  contents: read
+
+jobs:
+  native-production-build:
+    name: Build and package the Native production shell (no deployment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        with:
+          node-version: 26.15.1
+      - uses: aws-actions/configure-aws-credentials@00943011d9042930efac3dcd3a170e4273319bc8 # v5.1.0
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-session-name: shell-native-production-build
+          aws-region: us-east-1
+      - name: Authenticate to CodeArtifact
+        run: aws codeartifact login --tool npm --domain vyracare-design-system --domain-owner 510253726006 --repository vyracare-design-system --region us-east-1
+      - name: Install the locked dependency set
+        run: npm ci --legacy-peer-deps
+      - name: Validate source and packaging configuration
+        run: node scripts/validate-native-shell-pr-static.cjs
+      - name: Test versioned artifact packaging
+        run: node --test scripts/package-native-shell-release.test.cjs
+      - name: Build Native Federation shell for production
+        run: npm run build:native:production
+      - name: Run shell Jest suite
+        run: npm test -- --runInBand
+      - name: Package immutable production release artifact
+        run: node scripts/package-native-shell-release.cjs dist/native/vyracare-app-shell/browser native-artifact "$GITHUB_SHA" production
+      - name: Upload dispatcher-compatible production artifact
+        id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-production-versioned-web-${{ github.sha }}
+          path: native-artifact/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
+      - name: Record immutable artifact metadata
+        env:
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.upload.outputs.artifact-digest }}
+        run: |
+          {
+            echo "### Native production shell artifact"
+            echo "- Source SHA: $GITHUB_SHA"
+            echo "- Artifact: native-production-versioned-web-$GITHUB_SHA"
+            echo "- Artifact ID: $ARTIFACT_ID"
+            echo "- Artifact digest: $ARTIFACT_DIGEST"
+            echo "- Deployment: not performed"
+          } >> "$GITHUB_STEP_SUMMARY"
