@@ -165,14 +165,34 @@ jobs:
           NPM_CONFIG_FUND: 'false'
         run: |
           set -euo pipefail
+          design_system_version="$(npm view @vyracare/design-system@dev version)"
+          if [[ ! "$design_system_version" =~ -dev\.[0-9]+\.[0-9]+$ ]]; then
+            echo "The CodeArtifact dev tag did not resolve to an immutable dev package version." >&2
+            exit 1
+          fi
+
+          install_design_system_dev() {
+            local target="$1"
+            (
+              cd "$target"
+              npm install --ignore-scripts --no-save --package-lock=false --legacy-peer-deps @vyracare/design-system@dev
+              installed_version="$(node -p "require('./node_modules/@vyracare/design-system/package.json').version")"
+              test "$installed_version" = "$design_system_version"
+              echo "Using @vyracare/design-system@$installed_version in $target"
+            )
+          }
+
           npm ci --ignore-scripts --legacy-peer-deps
+          install_design_system_dev "$GITHUB_WORKSPACE"
           for repository in \
             vyracare-app-dashboard-mfe \
             vyracare-app-user-mfe \
             vyracare-app-profile-mfe \
             vyracare-app-proceedings-mfe \
             vyracare-app-finance-mfe; do
-            (cd "$GITHUB_WORKSPACE/native-current-sources/$repository" && npm ci --ignore-scripts --legacy-peer-deps)
+            target="$GITHUB_WORKSPACE/native-current-sources/$repository"
+            (cd "$target" && npm ci --ignore-scripts --legacy-peer-deps)
+            install_design_system_dev "$target"
           done
           rm -f "${NPM_CONFIG_USERCONFIG}"
 
