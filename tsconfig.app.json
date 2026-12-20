@@ -5,7 +5,7 @@
     "types": ["node"]
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["src/**/*.spec.ts", "src/test/**/*.ts", "src/**/*.server.ts", "src/server.ts"],
+  "exclude": ["src/**/*.spec.ts", "src/test/**/*.ts", "src/**/*.server.ts", "src/server.ts", "src/main.native.ts", "src/bootstrap.native.ts"],
   "angularCompilerOptions": {
     "extendedDiagnostics": {
       "checks": {
