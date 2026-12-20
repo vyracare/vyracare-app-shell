@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
 
 const MAX_DIAGNOSTIC_EVENTS = 25;
-const short = value => String(value).slice(0, 800);
+const short = value => String(value).slice(0, 12000);
 
 function isPilotOrApiUrl(value) {
   const url = new URL(value);
