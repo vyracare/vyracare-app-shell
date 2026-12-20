@@ -23,6 +23,10 @@ check(
   'Native HML build script must point to the additive target'
 );
 check(
+  packageJson.scripts['build:native:production'] === 'ng run vyracare-app-shell:build-native:production',
+  'Native production build script must point to the additive target'
+);
+check(
   packageLock.packages[''].devDependencies['@angular-architects/native-federation'] ===
     packageJson.devDependencies['@angular-architects/native-federation'],
   'Native Federation package lock does not match package.json'
@@ -58,9 +62,19 @@ check(
   'Native HML target must reference the separate Native application target'
 );
 check(
+  targets['build-native'].configurations.production.target ===
+    'vyracare-app-shell:application-native:production',
+  'Native production target must reference the separate Native application target'
+);
+check(
   targets['application-native'].configurations.hml.fileReplacements.some(replacement =>
     replacement.with === 'src/environments/environments.hml.ts'),
   'Native HML build must select the HML environment file'
+);
+check(
+  targets['application-native'].configurations.production.fileReplacements.some(replacement =>
+    replacement.with === 'src/environments/environments.prod.ts'),
+  'Native production build must select the production environment file'
 );
 
 const appRoutes = read('src/app/app.routes.ts');
@@ -121,12 +135,23 @@ check((hmlEnvironment.match(/environment: 'hml' as const/g) ?? []).length === 5,
 check((hmlEnvironment.match(/fallbackEntry: ''/g) ?? []).length === 5, 'HML legacy fallback must stay disabled in the Native build');
 
 const productionEnvironment = read('src/environments/environments.prod.ts');
-check((productionEnvironment.match(/pointerUrl: ''/g) ?? []).length === 5, 'Production Native pointers must stay disabled in the HML change');
-check((productionEnvironment.match(/fallbackEntry: ''/g) ?? []).length === 5, 'Production Native fallbacks must remain unchanged in the HML change');
+const productionPointers = [
+  'https://d3sds5ygadkhv7.cloudfront.net/pointers/production/current.json',
+  'https://d4k830p3xjyw0.cloudfront.net/pointers/production/current.json',
+  'https://d3n9hgo8cj0zs0.cloudfront.net/pointers/production/current.json',
+  'https://d3rrv346gf00mj.cloudfront.net/pointers/production/current.json',
+  'https://d1e1d7c97pcu7b.cloudfront.net/pointers/production/current.json'
+];
+for (const pointerUrl of productionPointers) {
+  check(productionEnvironment.includes(`pointerUrl: '${pointerUrl}'`), `Missing confirmed production pointer: ${pointerUrl}`);
+}
+check((productionEnvironment.match(/environment: 'production' as const/g) ?? []).length === 5, 'All five production pointers must be environment-scoped');
+check((productionEnvironment.match(/fallbackEntry: ''/g) ?? []).length === 5, 'Production legacy fallbacks must stay disabled in the Native build');
 
 const prWorkflow = read('.github/workflows/native-shell-pr-validation.yml');
 const buildWorkflow = read('.github/workflows/native-dev-shell-build.yml');
 const hmlBuildWorkflow = read('.github/workflows/native-hml-shell-build.yml');
+const productionBuildWorkflow = read('.github/workflows/native-production-shell-build.yml');
 check(prWorkflow.includes('pull_request:'), 'Static source checks must run for pull requests');
 check(!prWorkflow.includes('push:'), 'PR workflow must not duplicate the trusted build');
 check(!/AWS_ROLE_ARN|CodeArtifact|npm ci|npm test/.test(prWorkflow), 'PR job must not use AWS or private package credentials');
@@ -151,14 +176,25 @@ check(hmlBuildWorkflow.includes('npm test -- --runInBand'), 'Trusted HML build m
 check(hmlBuildWorkflow.includes('package-native-shell-release.cjs dist/native/vyracare-app-shell/browser native-artifact "$GITHUB_SHA" hml'), 'HML artifact must be packaged with its own environment namespace');
 check(hmlBuildWorkflow.includes('native-hml-versioned-web-${{ github.sha }}'), 'Uploaded artifact must match the HML dispatcher name');
 check(!/aws s3|cloudfront|native-shell-dispatch/i.test(hmlBuildWorkflow), 'Trusted HML build must not deploy or dispatch a release');
+check(productionBuildWorkflow.includes('name: Native production shell versioned build'), 'Production workflow name is missing');
+check(productionBuildWorkflow.includes('native-five-route-loader-20261220'), 'Production trusted build must use the authorized branch');
+check(!productionBuildWorkflow.includes('pull_request:'), 'Private production dependencies must not be fetched by pull requests');
+check(productionBuildWorkflow.includes('role-to-assume: ${{ secrets.AWS_ROLE_ARN }}'), 'Production build role input is missing');
+check(productionBuildWorkflow.includes('npm ci --legacy-peer-deps'), 'Production trusted build must install the locked dependency set');
+check(productionBuildWorkflow.includes('npm run build:native:production'), 'Trusted build must compile the Native production target');
+check(productionBuildWorkflow.includes('npm test -- --runInBand'), 'Trusted production build must run the Jest suite');
+check(productionBuildWorkflow.includes('package-native-shell-release.cjs dist/native/vyracare-app-shell/browser native-artifact "$GITHUB_SHA" production'), 'Production artifact must be packaged under its own environment namespace');
+check(productionBuildWorkflow.includes('native-production-versioned-web-${{ github.sha }}'), 'Uploaded artifact must match the production dispatcher name');
+check(!/aws s3|cloudfront|native-shell-dispatch/i.test(productionBuildWorkflow), 'Trusted production build must not deploy or dispatch a release');
 
 const packager = read('scripts/package-native-shell-release.cjs');
 const packagerSpec = read('scripts/package-native-shell-release.test.cjs');
 check(packager.includes('shell-releases/${environment}/${sourceSha}/${packageSha256}/'), 'Release assets must use immutable environment/SHA/hash paths');
-check(packager.includes("['dev', 'hml'].includes(environment)"), 'HML packaging must be enabled while production remains disabled');
+check(packager.includes("['dev', 'hml', 'production'].includes(environment)"), 'Production packaging must use its own immutable namespace');
 check(packager.includes("manifest?.name !== 'vyracare-app-shell'"), 'Package validation must verify the shell federation manifest');
 check(packagerSpec.includes('packages an immutable dev artifact matching the release dispatcher contract'), 'Packager tests must cover the immutable artifact contract');
 check(packagerSpec.includes('packages an immutable HML artifact under the HML release namespace'), 'Packager tests must cover the HML artifact contract');
+check(packagerSpec.includes('packages an immutable production artifact under the production release namespace'), 'Packager tests must cover the production artifact contract');
 
 console.log('Static Native shell PR checks passed.');
 console.log('Scope: source/config and artifact packaging only; no Angular build, Jest, private-package install, AWS call, deployment, or remote load.');

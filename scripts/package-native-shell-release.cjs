@@ -53,8 +53,8 @@ function localAssetReferences(html, importMapImports = {}) {
 }
 
 function packageNativeShellRelease(inputDirectory, artifactDirectory, sourceSha, environment = 'dev') {
-  if (!['dev', 'hml'].includes(environment)) {
-    throw new Error('This workflow currently packages only dev and hml environments');
+  if (!['dev', 'hml', 'production'].includes(environment)) {
+    throw new Error('This workflow only packages dev, hml, or production environments');
   }
   if (!SOURCE_SHA.test(sourceSha)) throw new Error('Source SHA must be a full lowercase Git SHA');
   const input = path.resolve(inputDirectory);
