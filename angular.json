@@ -140,6 +140,105 @@
             "publicHost": "http://localhost:4200"
           }
         },
+        "build-native": {
+          "builder": "@angular-architects/native-federation:build",
+          "options": {
+            "cacheExternalArtifacts": true,
+            "tsConfig": "tsconfig.federation.json"
+          },
+          "configurations": {
+            "development": {
+              "target": "vyracare-app-shell:application-native:development",
+              "dev": true
+            },
+            "dev": {
+              "target": "vyracare-app-shell:application-native:dev"
+            }
+          },
+          "defaultConfiguration": "dev"
+        },
+        "serve-native": {
+          "builder": "@angular-architects/native-federation:build",
+          "options": {
+            "target": "vyracare-app-shell:serve-native-original:development",
+            "tsConfig": "tsconfig.federation.json",
+            "rebuildDelay": 500,
+            "cacheExternalArtifacts": true,
+            "dev": true,
+            "devServer": true,
+            "port": 0
+          }
+        },
+        "application-native": {
+          "builder": "@angular/build:application",
+          "options": {
+            "tsConfig": "tsconfig.app.json",
+            "inlineStyleLanguage": "scss",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "public",
+                "output": "."
+              }
+            ],
+            "styles": [
+              "node_modules/@vyracare/design-system/styles/_index.scss",
+              "node_modules/bootstrap-icons/font/bootstrap-icons.css",
+              "src/styles.scss"
+            ],
+            "allowedCommonJsDependencies": [
+              "@angular-architects/module-federation"
+            ],
+            "outputPath": "dist/native/vyracare-app-shell",
+            "index": "src/index.html",
+            "extractLicenses": false,
+            "polyfills": [
+              "es-module-shims"
+            ],
+            "browser": "src/main.native.ts"
+          },
+          "configurations": {
+            "dev": {
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environments.ts",
+                  "with": "src/environments/environments.dev.ts"
+                }
+              ],
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "4kB",
+                  "maximumError": "8kB"
+                }
+              ],
+              "outputHashing": "all"
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "development"
+        },
+        "serve-native-original": {
+          "builder": "@angular/build:dev-server",
+          "configurations": {
+            "development": {
+              "buildTarget": "vyracare-app-shell:application-native:development"
+            }
+          },
+          "defaultConfiguration": "development",
+          "options": {
+            "port": 4300
+          }
+        },
         "extract-i18n": {
           "builder": "@angular/build:extract-i18n"
         },
