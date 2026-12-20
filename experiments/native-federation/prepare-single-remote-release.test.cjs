@@ -14,6 +14,7 @@ const REMOTES = {
   proceedings: 'vyracare-app-proceedings-mfe',
   finance: 'vyracare-app-finance-mfe',
 };
+const SOURCE_REFS = { dashboard: 'develop', user: 'develop', profile: 'develop', proceedings: 'develop', finance: 'main' };
 const COMMIT = 'a'.repeat(40);
 
 function sha256(value) {
@@ -78,9 +79,12 @@ function makeAggregateEntries(payloads = {
   'remoteEntry.js': 'webpack remote entry',
   'native/remoteEntry.json': JSON.stringify({ name: 'dashboard' }),
   'native/chunk.js': 'native code',
-}) {
+}, remoteName = 'dashboard') {
   const packageFiles = Object.fromEntries(Object.entries(payloads).map(([name, value]) => [name, Buffer.from(value)]));
   const provenance = {
+    name: remoteName,
+    repository: REMOTES[remoteName],
+    ref: SOURCE_REFS[remoteName],
     commit: COMMIT,
     environment: 'dev',
     sha256: Object.fromEntries(Object.entries(packageFiles).map(([name, contents]) => [name, sha256(contents)])),
@@ -103,36 +107,38 @@ function makeAggregateEntries(payloads = {
     packages: Object.entries(REMOTES).map(([name, repository], index) => ({
       name,
       repository,
-      ref: 'develop',
-      developHead: name === 'dashboard' ? COMMIT : String(index + 1).repeat(40),
+      ref: SOURCE_REFS[name],
+      sourceHead: name === remoteName ? COMMIT : String(index + 1).repeat(40),
     })),
   };
   const files = {
     'source-heads.json': JSON.stringify(sourceHeads),
-    'publication-plans/dashboard.json': JSON.stringify(plan),
-    ...Object.fromEntries(Object.entries(packageFiles).map(([name, value]) => [`dashboard/${name}`, value])),
-    'dashboard/artifact-provenance.json': provenanceBytes,
+    [`publication-plans/${remoteName}.json`]: JSON.stringify(plan),
+    ...Object.fromEntries(Object.entries(packageFiles).map(([name, value]) => [`${remoteName}/${name}`, value])),
+    [`${remoteName}/artifact-provenance.json`]: provenanceBytes,
   };
   return { files, packageFiles, provenance, provenanceBytes, plan, sourceHeads };
 }
 
-async function makeFixture(t, payloads) {
+async function makeFixture(t, payloads, remoteName = 'dashboard') {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'single-native-release-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const archivePath = path.join(root, 'artifact.zip');
-  const aggregate = makeAggregateEntries(payloads);
+  const aggregate = makeAggregateEntries(payloads, remoteName);
   const archiveBytes = zipStoredFiles(aggregate.files);
   await fs.writeFile(archivePath, archiveBytes);
   return { root, archivePath, archiveBytes, aggregate };
 }
 
 function prepare(fixture, options = {}) {
+  const remoteName = options.remoteName || 'dashboard';
+  const expectedCommit = options.expectedCommit || COMMIT;
   return prepareSingleRemoteRelease({
-    remoteName: 'dashboard',
-    expectedCommit: COMMIT,
+    remoteName,
+    expectedCommit,
     archivePath: fixture.archivePath,
     expectedArchiveSha256: sha256(fixture.archiveBytes),
-    outputDirectory: path.join(fixture.root, 'selected-dashboard'),
+    outputDirectory: path.join(fixture.root, `selected-${remoteName}`),
     artifactId: '17014480585',
     ...options,
   });
@@ -161,6 +167,14 @@ test('rejects a ZIP digest or captured develop commit mismatch before creating o
   await assert.rejects(prepare(fixture, { expectedArchiveSha256: '0'.repeat(64) }), /ZIP SHA-256/);
   await assert.rejects(prepare(fixture, { expectedCommit: 'c'.repeat(40) }), /captured dashboard source head/);
   await assert.rejects(fs.access(outputDirectory), { code: 'ENOENT' });
+});
+
+test('selects Finance from its configured main source ref', async (t) => {
+  const fixture = await makeFixture(t, undefined, 'finance');
+  const receipt = await prepare(fixture, { remoteName: 'finance' });
+  assert.equal(receipt.remote, 'finance');
+  assert.equal(receipt.sourceRef, 'main');
+  assert.equal(receipt.commit, COMMIT);
 });
 
 test('rejects a valid ZIP paired with a separately and coherently altered extracted tree', async (t) => {
