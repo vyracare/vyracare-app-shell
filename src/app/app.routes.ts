@@ -1,3 +1,4 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { loadRemoteModule } from '@angular-architects/module-federation';
 import { AuthGuard, AuthMatchGuard } from './guards/auth.guard';
@@ -7,29 +8,44 @@ import { LoginComponent } from './pages/login/login.component';
 import { RegisterComponent } from './pages/register/register.component';
 import { FirstAccessComponent } from './pages/first-access/first-access.component';
 import { ForgotPasswordComponent } from './pages/forgot-password/forgot-password.component';
-import { ErrorComponent } from './pages/error/error.component';
 import { environment } from '../environments/environments';
 import { SearchResultsComponent } from './pages/search-results/search-results.component';
 import { CompanyOnboardingComponent } from './pages/company-onboarding/company-onboarding.component';
 import { NotificationsComponent } from './pages/notifications/notifications.component';
 import { ProfileComponent } from './pages/profile/profile.component';
+import { loadFederatedRoutes } from './federation/remote-routes-loader';
+import { NATIVE_FEDERATION } from './federation/native-runtime.token';
+
+function loadRemoteRoutes(remote: {
+  label: string;
+  name: string;
+  legacyEntry: string;
+  nativeRelease: typeof environment.nativeReleases.dashboard;
+}): Promise<Routes> {
+  const runtime = inject(NATIVE_FEDERATION, { optional: true });
+  return loadFederatedRoutes(
+    {
+      ...remote.nativeRelease,
+      label: remote.label,
+      remoteName: remote.name,
+      legacyRemoteEntry: remote.legacyEntry
+    },
+    runtime,
+    () => loadRemoteModule({ type: 'module', remoteEntry: remote.legacyEntry, exposedModule: './Routes' })
+  );
+}
 
 const financeRoutes: Routes = environment.financeRemoteEntry
   ? [{
       path: 'financeiro',
       canMatch: [AuthMatchGuard, FinanceMatchGuard],
       canActivate: [AuthGuard, FinanceGuard],
-      loadChildren: () =>
-        loadRemoteModule({
-          type: 'module',
-          remoteEntry: environment.financeRemoteEntry,
-          exposedModule: './Routes'
-        })
-          .then((m) => m.ROUTES ?? m.routes ?? [])
-          .catch((err) => {
-            console.error('Nao foi possivel carregar o financeiro', err);
-            return [{ path: '**', component: ErrorComponent }];
-          })
+      loadChildren: () => loadRemoteRoutes({
+        label: 'Nao foi possivel carregar o financeiro',
+        name: 'vyracare-app-finance-mfe',
+        legacyEntry: environment.financeRemoteEntry,
+        nativeRelease: environment.nativeReleases.finance
+      })
     }]
   : [];
 
@@ -47,62 +63,42 @@ export const routes: Routes = [
   {
     path: 'dashboard',
     canActivate: [AuthGuard],
-    loadChildren: () =>
-      loadRemoteModule({
-        type: 'module',
-        remoteEntry: environment.dashboardRemoteEntry,
-        exposedModule: './Routes'
-      })
-        .then((m) => m.ROUTES ?? m.routes ?? [])
-        .catch((err) => {
-          console.error('Nao foi possivel carregar o dashboard remoto', err);
-          return [{ path: '**', component: ErrorComponent }];
-        })
+    loadChildren: () => loadRemoteRoutes({
+      label: 'Nao foi possivel carregar o dashboard remoto',
+      name: 'vyracare-app-dashboard-mfe',
+      legacyEntry: environment.dashboardRemoteEntry,
+      nativeRelease: environment.nativeReleases.dashboard
+    })
   },
   {
     path: 'cadastro/funcionarios',
     canActivate: [AuthGuard],
-    loadChildren: () =>
-      loadRemoteModule({
-        type: 'module',
-        remoteEntry: environment.profileRemoteEntry,
-        exposedModule: './Routes'
-      })
-        .then((m) => m.ROUTES ?? m.routes ?? [])
-        .catch((err) => {
-          console.error('Nao foi possivel carregar o cadastro de funcionarios', err);
-          return [{ path: '**', component: ErrorComponent }];
-        })
+    loadChildren: () => loadRemoteRoutes({
+      label: 'Nao foi possivel carregar o cadastro de funcionarios',
+      name: 'vyracare-app-profile-mfe',
+      legacyEntry: environment.profileRemoteEntry,
+      nativeRelease: environment.nativeReleases.profile
+    })
   },
   {
     path: 'pacientes',
     canActivate: [AuthGuard],
-    loadChildren: () =>
-      loadRemoteModule({
-        type: 'module',
-        remoteEntry: environment.userRemoteEntry,
-        exposedModule: './Routes'
-      })
-        .then((m) => m.ROUTES ?? m.routes ?? [])
-        .catch((err) => {
-          console.error('Nao foi possivel carregar pacientes', err);
-          return [{ path: '**', component: ErrorComponent }];
-        })
+    loadChildren: () => loadRemoteRoutes({
+      label: 'Nao foi possivel carregar pacientes',
+      name: 'vyracare-app-user-mfe',
+      legacyEntry: environment.userRemoteEntry,
+      nativeRelease: environment.nativeReleases.user
+    })
   },
   { path: 'cadastro/pacientes', pathMatch: 'full', redirectTo: 'pacientes/cadastro' },
   {
     path: 'cadastro/procedimentos',
     canActivate: [AuthGuard],
-    loadChildren: () =>
-      loadRemoteModule({
-        type: 'module',
-        remoteEntry: environment.proceedingsRemoteEntry,
-        exposedModule: './Routes'
-      })
-        .then((m) => m.ROUTES ?? m.routes ?? [])
-        .catch((err) => {
-          console.error('Nao foi possivel carregar o cadastro de procedimentos', err);
-          return [{ path: '**', component: ErrorComponent }];
-        })
+    loadChildren: () => loadRemoteRoutes({
+      label: 'Nao foi possivel carregar o cadastro de procedimentos',
+      name: 'vyracare-app-proceedings-mfe',
+      legacyEntry: environment.proceedingsRemoteEntry,
+      nativeRelease: environment.nativeReleases.proceedings
+    })
   }
 ];
