@@ -25,12 +25,12 @@ export const environment = {
   dashboardReleaseAllowLocalHttp: false,
   dashboardNativeRemoteEntry: '',
   production: false,
-  dashboardRemoteEntry: 'http://localhost:4201/remoteEntry.js',
-  userRemoteEntry: 'http://localhost:4202/remoteEntry.js',
-  profileRemoteEntry: 'http://localhost:4203/remoteEntry.js',
-  proceedingsRemoteEntry: 'http://localhost:4204/remoteEntry.js',
-  financeRemoteEntry: 'http://localhost:4205/remoteEntry.js',
-  apiUrl: 'http://localhost:5000/api/auth',
-  appointmentsApiUrl: 'http://localhost:5003/api/appointments',
-  financeApiUrl: 'http://localhost:5004/api/finance'
+  dashboardRemoteEntry: 'http://127.0.0.1:4201/remoteEntry.js',
+  userRemoteEntry: 'http://127.0.0.1:4202/remoteEntry.js',
+  profileRemoteEntry: 'http://127.0.0.1:4203/remoteEntry.js',
+  proceedingsRemoteEntry: 'http://127.0.0.1:4204/remoteEntry.js',
+  financeRemoteEntry: 'http://127.0.0.1:4205/remoteEntry.js',
+  apiUrl: 'http://127.0.0.1:5000/api/auth',
+  appointmentsApiUrl: 'http://127.0.0.1:5003/api/appointments',
+  financeApiUrl: 'http://127.0.0.1:5004/api/finance'
 };
