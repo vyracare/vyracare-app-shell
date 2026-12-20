@@ -166,6 +166,7 @@ check(buildWorkflow.includes('npm test -- --runInBand'), 'Trusted build must run
 check(buildWorkflow.includes('package-native-shell-release.cjs dist/native/vyracare-app-shell/browser native-artifact'), 'Trusted build must package Angular browser output');
 check(buildWorkflow.includes('native-dev-versioned-web-${{ github.sha }}'), 'Uploaded artifact must match the dispatcher name');
 check(buildWorkflow.includes('actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02'), 'Artifact upload action must be pinned');
+check(buildWorkflow.includes('name: mobile-shell-dist') && buildWorkflow.includes('path: dist/native/vyracare-app-shell/browser/'), 'Dev Native bundle must be available to the manual mobile OTA workflow');
 check(!/aws s3|cloudfront|native-shell-dispatch/i.test(buildWorkflow), 'Trusted build must not deploy or dispatch a release');
 check(hmlBuildWorkflow.includes('name: Native HML shell versioned build'), 'HML workflow name is missing');
 check(hmlBuildWorkflow.includes('native-five-route-loader-20261220'), 'HML trusted build must use the authorized branch');
@@ -175,6 +176,7 @@ check(hmlBuildWorkflow.includes('npm run build:native:hml'), 'Trusted HML build 
 check(hmlBuildWorkflow.includes('npm test -- --runInBand'), 'Trusted HML build must run the Jest suite');
 check(hmlBuildWorkflow.includes('package-native-shell-release.cjs dist/native/vyracare-app-shell/browser native-artifact "$GITHUB_SHA" hml'), 'HML artifact must be packaged with its own environment namespace');
 check(hmlBuildWorkflow.includes('native-hml-versioned-web-${{ github.sha }}'), 'Uploaded artifact must match the HML dispatcher name');
+check(hmlBuildWorkflow.includes('name: mobile-shell-dist') && hmlBuildWorkflow.includes('path: dist/native/vyracare-app-shell/browser/'), 'HML Native bundle must be available to the manual mobile OTA workflow');
 check(!/aws s3|cloudfront|native-shell-dispatch/i.test(hmlBuildWorkflow), 'Trusted HML build must not deploy or dispatch a release');
 check(productionBuildWorkflow.includes('name: Native production shell versioned build'), 'Production workflow name is missing');
 check(productionBuildWorkflow.includes('native-five-route-loader-20261220'), 'Production trusted build must use the authorized branch');
@@ -185,6 +187,7 @@ check(productionBuildWorkflow.includes('npm run build:native:production'), 'Trus
 check(productionBuildWorkflow.includes('npm test -- --runInBand'), 'Trusted production build must run the Jest suite');
 check(productionBuildWorkflow.includes('package-native-shell-release.cjs dist/native/vyracare-app-shell/browser native-artifact "$GITHUB_SHA" production'), 'Production artifact must be packaged under its own environment namespace');
 check(productionBuildWorkflow.includes('native-production-versioned-web-${{ github.sha }}'), 'Uploaded artifact must match the production dispatcher name');
+check(productionBuildWorkflow.includes('name: mobile-shell-dist') && productionBuildWorkflow.includes('path: dist/native/vyracare-app-shell/browser/'), 'Production Native bundle must be available to the manual mobile OTA workflow');
 check(!/aws s3|cloudfront|native-shell-dispatch/i.test(productionBuildWorkflow), 'Trusted production build must not deploy or dispatch a release');
 
 const packager = read('scripts/package-native-shell-release.cjs');
