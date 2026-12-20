@@ -1,9 +1,6 @@
-name: Native shell validation
+name: Native shell PR validation
 
 on:
-  push:
-    branches:
-      - native-five-route-loader-20261220
   pull_request:
     branches:
       - develop
@@ -13,8 +10,7 @@ permissions:
 
 jobs:
   static-pr:
-    name: Static source and configuration checks (no private packages)
-    if: github.event_name == 'pull_request'
+    name: Static source, configuration, and packaging checks (no private packages)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -26,32 +22,5 @@ jobs:
           node-version: 26.15.1
       - name: Validate Native and Webpack source configuration
         run: node scripts/validate-native-shell-pr-static.cjs
-
-  native-build:
-    name: Native build and tests (trusted branch push only)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/native-five-route-loader-20261220'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
-        with:
-          node-version: 26.15.1
-      - uses: aws-actions/configure-aws-credentials@00943011d9042930efac3dcd3a170e4273319bc8 # v5.1.0
-        with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          role-session-name: shell-native-ci
-          aws-region: us-east-1
-      - name: Authenticate to CodeArtifact
-        run: aws codeartifact login --tool npm --domain vyracare-design-system --domain-owner 510253726006 --repository vyracare-design-system --region us-east-1
-      - name: Install dependencies
-        run: npm ci --legacy-peer-deps
-      - name: Build Native Federation shell
-        run: npm run build:native:dev
-      - name: Run shell tests
-        run: npm test -- --runInBand
+      - name: Test versioned Native artifact packaging
+        run: node --test scripts/package-native-shell-release.test.cjs

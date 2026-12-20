@@ -23,6 +23,12 @@ check(
     packageJson.devDependencies['@angular-architects/native-federation'],
   'Native Federation package lock does not match package.json'
 );
+check(packageJson.dependencies['@vyracare/design-system'] === '^2.2.1', 'Design system 2.2.1 must be included in this candidate');
+check(
+  packageLock.packages[''].dependencies['@vyracare/design-system'] === '^2.2.1' &&
+    packageLock.packages['node_modules/@vyracare/design-system'].version === '2.2.1',
+  'Design system lock must resolve to 2.2.1'
+);
 
 check(targets.build.options.main === 'src/main.ts', 'Default Webpack build entry changed');
 check(
@@ -92,14 +98,29 @@ for (const environmentFile of ['environments.hml.ts', 'environments.prod.ts']) {
   check((contents.match(/fallbackEntry: ''/g) ?? []).length === 5, `${environmentFile} should have five empty Native fallbacks`);
 }
 
-const workflow = read('.github/workflows/native-shell-pr-validation.yml');
-const staticJob = workflow.split('  static-pr:\n')[1]?.split('\n  native-build:\n')[0] ?? '';
-const nativeJob = workflow.split('  native-build:\n')[1] ?? '';
-check(staticJob.includes("if: github.event_name == 'pull_request'"), 'PR event must select the static job');
-check(!/AWS_ROLE_ARN|CodeArtifact|npm ci|npm test/.test(staticJob), 'PR job must not use AWS or private package credentials');
-check(nativeJob.includes("github.event_name == 'push'"), 'Native build must be restricted to push events');
-check(nativeJob.includes("role-to-assume: ${{ secrets.AWS_ROLE_ARN }}"), 'Trusted push job role input is missing');
-check(nativeJob.includes('npm ci --legacy-peer-deps'), 'Trusted push job must install the locked dependency set');
+const prWorkflow = read('.github/workflows/native-shell-pr-validation.yml');
+const buildWorkflow = read('.github/workflows/native-dev-shell-build.yml');
+check(prWorkflow.includes('pull_request:'), 'Static source checks must run for pull requests');
+check(!prWorkflow.includes('push:'), 'PR workflow must not duplicate the trusted build');
+check(!/AWS_ROLE_ARN|CodeArtifact|npm ci|npm test/.test(prWorkflow), 'PR job must not use AWS or private package credentials');
+check(prWorkflow.includes('node --test scripts/package-native-shell-release.test.cjs'), 'PR workflow must run package-script tests');
+check(buildWorkflow.includes('name: Native dev shell versioned build'), 'Trusted workflow name is missing');
+check(buildWorkflow.includes('native-five-route-loader-20261220'), 'Trusted build must be limited to its candidate branch');
+check(!buildWorkflow.includes('pull_request:'), 'Private dependencies must not be fetched by pull requests');
+check(buildWorkflow.includes('role-to-assume: ${{ secrets.AWS_ROLE_ARN }}'), 'Trusted push job role input is missing');
+check(buildWorkflow.includes('npm ci --legacy-peer-deps'), 'Trusted push job must install the locked dependency set');
+check(buildWorkflow.includes('npm run build:native:dev'), 'Trusted build must compile the Native dev target');
+check(buildWorkflow.includes('npm test -- --runInBand'), 'Trusted build must run the Jest suite');
+check(buildWorkflow.includes('package-native-shell-release.cjs dist/native/vyracare-app-shell/browser native-artifact'), 'Trusted build must package Angular browser output');
+check(buildWorkflow.includes('native-dev-versioned-web-${{ github.sha }}'), 'Uploaded artifact must match the dispatcher name');
+check(buildWorkflow.includes('actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02'), 'Artifact upload action must be pinned');
+check(!/aws s3|cloudfront|native-shell-dispatch/i.test(buildWorkflow), 'Trusted build must not deploy or dispatch a release');
+
+const packager = read('scripts/package-native-shell-release.cjs');
+const packagerSpec = read('scripts/package-native-shell-release.test.cjs');
+check(packager.includes('shell-releases/${environment}/${sourceSha}/${packageSha256}/'), 'Release assets must use immutable environment/SHA/hash paths');
+check(packager.includes("manifest?.name !== 'vyracare-app-shell'"), 'Package validation must verify the shell federation manifest');
+check(packagerSpec.includes('packages an immutable dev artifact matching the release dispatcher contract'), 'Packager tests must cover the immutable artifact contract');
 
 console.log('Static Native shell PR checks passed.');
-console.log('Scope: source/config structure only; no Angular build, Jest, private-package install, AWS call, or remote load.');
+console.log('Scope: source/config and artifact packaging only; no Angular build, Jest, private-package install, AWS call, deployment, or remote load.');
