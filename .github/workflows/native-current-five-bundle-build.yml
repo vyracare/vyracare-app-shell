@@ -16,6 +16,8 @@ on:
       - experiments/native-federation/webpack-all-remotes-smoke.cjs
       - experiments/native-federation/prepare-single-remote-release.cjs
       - experiments/native-federation/prepare-single-remote-release.test.cjs
+      - angular.json
+      - src/environments/environments.webpack-smoke.ts
       - src/app/app.routes.ts
       - src/app/federation/dashboard-loader.ts
       - src/app/federation/dashboard-loader.spec.ts
@@ -279,11 +281,11 @@ jobs:
             printf '%s: verified %s files in a local plan\n' "$name" "$(jq -r '.files | length' "$dual/publication-plans/$name.json")"
           done < <(jq -r '.packages[] | [.name, .repository, .developHead] | @tsv' "$dual/source-heads.json")
 
-      - name: Build shell with the Dev Webpack remote configuration
+      - name: Build shell with isolated Webpack fallback configuration
         if: inputs.plan_dual_release == true
         run: |
           set -euo pipefail
-          npx --no-install ng build --configuration dev --output-path "$RUNNER_TEMP/webpack-shell"
+          npx --no-install ng build --configuration webpack-smoke --output-path "$RUNNER_TEMP/webpack-shell"
           test -f "$RUNNER_TEMP/webpack-shell/browser/index.html"
 
       - name: Install isolated Chromium driver

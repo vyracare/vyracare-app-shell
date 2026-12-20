@@ -33,6 +33,10 @@
             },
             "hml": {
               "target": "vyracare-app-shell:esbuild:hml"
+            },
+            "webpack-smoke": {
+              "target": "vyracare-app-shell:esbuild:webpack-smoke",
+              "dev": true
             }
           },
           "defaultConfiguration": "production"
@@ -149,6 +153,17 @@
                 }
               ],
               "outputHashing": "all"
+            },
+            "webpack-smoke": {
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environments.ts",
+                  "with": "src/environments/environments.webpack-smoke.ts"
+                }
+              ],
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
             },
             "development": {
               "optimization": false,
