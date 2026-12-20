@@ -46,7 +46,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
         with:
-          node-version: 24.15.0
+          node-version: 26.15.1
       - name: Test audits, bundle provenance, and native static path mapping without network
         run: node --test experiments/native-federation/audit-current-develop-heads.test.cjs experiments/native-federation/package-current-native-bundles.test.cjs experiments/native-federation/serve.test.cjs experiments/native-federation/webpack-smoke-targets.test.cjs experiments/native-federation/prepare-single-remote-release.test.cjs
       - name: Check the Chromium smoke scripts syntax
@@ -64,7 +64,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
         with:
-          node-version: 24.15.0
+          node-version: 26.15.1
       - name: Capture current develop refs twice
         id: capture
         env:
@@ -138,7 +138,7 @@ jobs:
 
       - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
         with:
-          node-version: 24.15.0
+          node-version: 26.15.1
 
       - name: Request short lived CodeArtifact npm token
         id: npm-auth
