@@ -42,7 +42,8 @@ function validateSourceManifest(manifest) {
   }
   for (const [name, remote] of Object.entries(REMOTES)) {
     const entry = entries.get(name);
-    if (entry.repository !== remote.repository || entry.ref !== 'develop' || !SHA_PATTERN.test(entry.developHead)) {
+    const expectedRef = name === 'finance' ? 'main' : 'develop';
+    if (entry.repository !== remote.repository || entry.ref !== expectedRef || !SHA_PATTERN.test(entry.sourceHead)) {
       throw new Error(`Invalid source-head entry for ${name}.`);
     }
   }
@@ -136,7 +137,7 @@ async function packageNativeBundles(sourceRoot, outputRoot, sourceManifest, opti
       schemaVersion: 1,
       name,
       repository: remote.repository,
-      commit: source.developHead.toLowerCase(),
+      commit: source.sourceHead.toLowerCase(),
       ref: source.ref,
       environment: 'dev',
       buildTarget: 'build:native:dev',

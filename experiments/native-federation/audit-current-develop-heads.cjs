@@ -13,6 +13,13 @@ const EXPECTED_REMOTES = [
   ['proceedings', 'vyracare-app-proceedings-mfe'],
   ['finance', 'vyracare-app-finance-mfe'],
 ];
+const SOURCE_REFS = Object.freeze({
+  dashboard: 'develop',
+  user: 'develop',
+  profile: 'develop',
+  proceedings: 'develop',
+  finance: 'main',
+});
 
 function validateLock(lock) {
   if (!lock || lock.schemaVersion !== 1 || !Array.isArray(lock.packages) || lock.packages.length !== 5) {
@@ -47,10 +54,12 @@ async function createManifest(lock, options = {}) {
   const token = options.token;
   if (!token) throw new Error('A read-only GitHub token is required to inspect private repository refs.');
 
-  async function readDevelopHeads() {
+  async function readSourceHeads() {
     const heads = new Map();
     for (const entry of lock.packages) {
-      const url = `https://api.github.com/repos/${OWNER}/${entry.repository}/git/ref/heads/develop`;
+      const refName = SOURCE_REFS[entry.name];
+      if (!refName) throw new Error(`No source ref is configured for ${entry.name}.`);
+      const url = `https://api.github.com/repos/${OWNER}/${entry.repository}/git/ref/heads/${refName}`;
       const response = await fetchImpl(url, {
         headers: {
           Accept: 'application/vnd.github+json',
@@ -60,38 +69,40 @@ async function createManifest(lock, options = {}) {
         signal: AbortSignal.timeout(15_000),
       });
       if (!response.ok) {
-        throw new Error(`GitHub returned HTTP ${response.status} while reading ${entry.repository}/develop.`);
+        throw new Error(`GitHub returned HTTP ${response.status} while reading ${entry.repository}/${refName}.`);
       }
 
       const ref = await response.json();
-      const developHead = ref && ref.object && ref.object.sha;
-      if (typeof developHead !== 'string' || !SHA_PATTERN.test(developHead)) {
-        throw new Error(`GitHub returned an invalid commit SHA for ${entry.repository}/develop.`);
+      const sourceHead = ref && ref.object && ref.object.sha;
+      if (typeof sourceHead !== 'string' || !SHA_PATTERN.test(sourceHead)) {
+        throw new Error(`GitHub returned an invalid commit SHA for ${entry.repository}/${refName}.`);
       }
-      heads.set(entry.repository, developHead.toLowerCase());
+      heads.set(entry.repository, { ref: refName, sourceHead: sourceHead.toLowerCase() });
     }
     return heads;
   }
 
-  const firstScan = await readDevelopHeads();
-  const secondScan = await readDevelopHeads();
+  const firstScan = await readSourceHeads();
+  const secondScan = await readSourceHeads();
   for (const entry of lock.packages) {
-    if (firstScan.get(entry.repository) !== secondScan.get(entry.repository)) {
-      throw new Error(`${entry.repository}/develop moved during the audit; rerun to capture a stable source snapshot.`);
+    const first = firstScan.get(entry.repository);
+    const second = secondScan.get(entry.repository);
+    if (first.ref !== second.ref || first.sourceHead !== second.sourceHead) {
+      throw new Error(`${entry.repository}/${second.ref} moved during the audit; rerun to capture a stable source snapshot.`);
     }
   }
 
   const packages = [];
   for (const entry of lock.packages) {
     const lockedCommit = entry.commit.toLowerCase();
-    const developHead = secondScan.get(entry.repository);
-    const current = developHead === lockedCommit;
+    const { ref, sourceHead } = secondScan.get(entry.repository);
+    const current = sourceHead === lockedCommit;
     packages.push({
       name: entry.name,
       repository: entry.repository,
-      ref: 'develop',
+      ref,
       lockedCommit,
-      developHead: developHead.toLowerCase(),
+      sourceHead,
       matchesLockedCommit: current,
       status: current ? 'current' : 'historical-pin',
     });
@@ -100,24 +111,24 @@ async function createManifest(lock, options = {}) {
   return {
     schemaVersion: 1,
     capturedAt: (options.now || (() => new Date()))().toISOString(),
-    captureMethod: 'Two consecutive GitHub ref scans; moving develop branches abort the audit.',
-    purpose: 'Read-only comparison of immutable package-lock commits with current develop branch heads.',
+    captureMethod: 'Two consecutive GitHub ref scans; moving source branches abort the audit.',
+    purpose: 'Read-only comparison of immutable package-lock commits with the configured source branch for each remote.',
     packages,
   };
 }
 
 function formatSummary(manifest) {
   const rows = manifest.packages.map((entry) =>
-    `| ${entry.name} | \`${entry.lockedCommit.slice(0, 12)}\` | \`${entry.developHead.slice(0, 12)}\` | ${entry.status} |`,
+    `| ${entry.name} | \`${entry.ref}\` | \`${entry.lockedCommit.slice(0, 12)}\` | \`${entry.sourceHead.slice(0, 12)}\` | ${entry.status} |`,
   );
   const stale = manifest.packages.filter((entry) => !entry.matchesLockedCommit).length;
   return [
-    '### Native Federation: current `develop` heads',
+    '### Native Federation: current source heads',
     '',
     `Captured ${manifest.capturedAt}. Historical lock entries differing from current heads: ${stale}/${manifest.packages.length}.`,
     '',
-    '| Remote | Locked commit | Current develop | Status |',
-    '| --- | --- | --- | --- |',
+    '| Remote | Source ref | Locked commit | Current source | Status |',
+    '| --- | --- | --- | --- | --- |',
     ...rows,
     '',
     'This audit reads GitHub refs only. It does not build packages, validate runtime compatibility, publish, or deploy.',
