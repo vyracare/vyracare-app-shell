@@ -153,6 +153,9 @@
             },
             "dev": {
               "target": "vyracare-app-shell:application-native:dev"
+            },
+            "hml": {
+              "target": "vyracare-app-shell:application-native:hml"
             }
           },
           "defaultConfiguration": "dev"
@@ -203,6 +206,27 @@
                 {
                   "replace": "src/environments/environments.ts",
                   "with": "src/environments/environments.dev.ts"
+                }
+              ],
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "4kB",
+                  "maximumError": "8kB"
+                }
+              ],
+              "outputHashing": "all"
+            },
+            "hml": {
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environments.ts",
+                  "with": "src/environments/environments.hml.ts"
                 }
               ],
               "budgets": [

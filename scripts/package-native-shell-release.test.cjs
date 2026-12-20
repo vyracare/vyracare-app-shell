@@ -41,6 +41,28 @@ test('packages an immutable dev artifact matching the release dispatcher contrac
   assert.equal(fs.existsSync(path.join(artifact, 'release-plan.json')), true);
 });
 
+test('packages an immutable HML artifact under the HML release namespace', t => {
+  const { root, input, artifact } = fixture();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const sourceSha = 'd'.repeat(40);
+  const plan = packageNativeShellRelease(input, artifact, sourceSha, 'hml');
+  const prefix = `shell-releases/hml/${sourceSha}/${plan.packageSha256}/`;
+  assert.equal(plan.environment, 'hml');
+  assert.equal(plan.currentIndex, 'index.html');
+  assert.equal(plan.releaseIndex, `${prefix}index.html`);
+  assert.equal(plan.files.some(file => file.key === `${prefix}remoteEntry.json`), true);
+  assert.equal(plan.files.some(file => file.key === `${prefix}main-AB12cd.js`), true);
+});
+
+test('does not enable production packaging in the HML change', t => {
+  const { root, input, artifact } = fixture();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  assert.throws(
+    () => packageNativeShellRelease(input, artifact, 'e'.repeat(40), 'production'),
+    /only dev and hml environments/
+  );
+});
+
 test('rejects a source SHA that is not immutable and complete', t => {
   const { root, input, artifact } = fixture();
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

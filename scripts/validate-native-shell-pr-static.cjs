@@ -19,6 +19,10 @@ check(
   'Native dev build script must point to the additive target'
 );
 check(
+  packageJson.scripts['build:native:hml'] === 'ng run vyracare-app-shell:build-native:hml',
+  'Native HML build script must point to the additive target'
+);
+check(
   packageLock.packages[''].devDependencies['@angular-architects/native-federation'] ===
     packageJson.devDependencies['@angular-architects/native-federation'],
   'Native Federation package lock does not match package.json'
@@ -47,6 +51,16 @@ check(
   targets['build-native'].configurations.dev.target ===
     'vyracare-app-shell:application-native:dev',
   'Native dev target must reference the separate Native application target'
+);
+check(
+  targets['build-native'].configurations.hml.target ===
+    'vyracare-app-shell:application-native:hml',
+  'Native HML target must reference the separate Native application target'
+);
+check(
+  targets['application-native'].configurations.hml.fileReplacements.some(replacement =>
+    replacement.with === 'src/environments/environments.hml.ts'),
+  'Native HML build must select the HML environment file'
 );
 
 const appRoutes = read('src/app/app.routes.ts');
@@ -92,14 +106,27 @@ check(
   'Resolver tests must cover an absent pointer and fallback entry'
 );
 
-for (const environmentFile of ['environments.hml.ts', 'environments.prod.ts']) {
-  const contents = read(path.join('src/environments', environmentFile));
-  check((contents.match(/pointerUrl: ''/g) ?? []).length === 5, `${environmentFile} should have five disabled Native pointers`);
-  check((contents.match(/fallbackEntry: ''/g) ?? []).length === 5, `${environmentFile} should have five empty Native fallbacks`);
+const hmlEnvironment = read('src/environments/environments.hml.ts');
+const hmlPointers = [
+  'https://d15yqd5pbrwdud.cloudfront.net/pointers/hml/current.json',
+  'https://d2bd6w4o0b92ro.cloudfront.net/pointers/hml/current.json',
+  'https://d2o78hztoi8xc.cloudfront.net/pointers/hml/current.json',
+  'https://d2r7wwi7l31m8c.cloudfront.net/pointers/hml/current.json',
+  'https://d1iy4ytzngbghf.cloudfront.net/pointers/hml/current.json'
+];
+for (const pointerUrl of hmlPointers) {
+  check(hmlEnvironment.includes(`pointerUrl: '${pointerUrl}'`), `Missing confirmed HML pointer: ${pointerUrl}`);
 }
+check((hmlEnvironment.match(/environment: 'hml' as const/g) ?? []).length === 5, 'All five HML pointers must be environment-scoped');
+check((hmlEnvironment.match(/fallbackEntry: ''/g) ?? []).length === 5, 'HML legacy fallback must stay disabled in the Native build');
+
+const productionEnvironment = read('src/environments/environments.prod.ts');
+check((productionEnvironment.match(/pointerUrl: ''/g) ?? []).length === 5, 'Production Native pointers must stay disabled in the HML change');
+check((productionEnvironment.match(/fallbackEntry: ''/g) ?? []).length === 5, 'Production Native fallbacks must remain unchanged in the HML change');
 
 const prWorkflow = read('.github/workflows/native-shell-pr-validation.yml');
 const buildWorkflow = read('.github/workflows/native-dev-shell-build.yml');
+const hmlBuildWorkflow = read('.github/workflows/native-hml-shell-build.yml');
 check(prWorkflow.includes('pull_request:'), 'Static source checks must run for pull requests');
 check(!prWorkflow.includes('push:'), 'PR workflow must not duplicate the trusted build');
 check(!/AWS_ROLE_ARN|CodeArtifact|npm ci|npm test/.test(prWorkflow), 'PR job must not use AWS or private package credentials');
@@ -115,12 +142,23 @@ check(buildWorkflow.includes('package-native-shell-release.cjs dist/native/vyrac
 check(buildWorkflow.includes('native-dev-versioned-web-${{ github.sha }}'), 'Uploaded artifact must match the dispatcher name');
 check(buildWorkflow.includes('actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02'), 'Artifact upload action must be pinned');
 check(!/aws s3|cloudfront|native-shell-dispatch/i.test(buildWorkflow), 'Trusted build must not deploy or dispatch a release');
+check(hmlBuildWorkflow.includes('name: Native HML shell versioned build'), 'HML workflow name is missing');
+check(hmlBuildWorkflow.includes('native-five-route-loader-20261220'), 'HML trusted build must use the authorized branch');
+check(!hmlBuildWorkflow.includes('pull_request:'), 'Private HML dependencies must not be fetched by pull requests');
+check(hmlBuildWorkflow.includes('role-to-assume: ${{ secrets.AWS_ROLE_ARN }}'), 'HML trusted build role input is missing');
+check(hmlBuildWorkflow.includes('npm run build:native:hml'), 'Trusted HML build must compile the HML target');
+check(hmlBuildWorkflow.includes('npm test -- --runInBand'), 'Trusted HML build must run the Jest suite');
+check(hmlBuildWorkflow.includes('package-native-shell-release.cjs dist/native/vyracare-app-shell/browser native-artifact "$GITHUB_SHA" hml'), 'HML artifact must be packaged with its own environment namespace');
+check(hmlBuildWorkflow.includes('native-hml-versioned-web-${{ github.sha }}'), 'Uploaded artifact must match the HML dispatcher name');
+check(!/aws s3|cloudfront|native-shell-dispatch/i.test(hmlBuildWorkflow), 'Trusted HML build must not deploy or dispatch a release');
 
 const packager = read('scripts/package-native-shell-release.cjs');
 const packagerSpec = read('scripts/package-native-shell-release.test.cjs');
 check(packager.includes('shell-releases/${environment}/${sourceSha}/${packageSha256}/'), 'Release assets must use immutable environment/SHA/hash paths');
+check(packager.includes("['dev', 'hml'].includes(environment)"), 'HML packaging must be enabled while production remains disabled');
 check(packager.includes("manifest?.name !== 'vyracare-app-shell'"), 'Package validation must verify the shell federation manifest');
 check(packagerSpec.includes('packages an immutable dev artifact matching the release dispatcher contract'), 'Packager tests must cover the immutable artifact contract');
+check(packagerSpec.includes('packages an immutable HML artifact under the HML release namespace'), 'Packager tests must cover the HML artifact contract');
 
 console.log('Static Native shell PR checks passed.');
 console.log('Scope: source/config and artifact packaging only; no Angular build, Jest, private-package install, AWS call, deployment, or remote load.');

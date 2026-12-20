@@ -53,7 +53,9 @@ function localAssetReferences(html, importMapImports = {}) {
 }
 
 function packageNativeShellRelease(inputDirectory, artifactDirectory, sourceSha, environment = 'dev') {
-  if (environment !== 'dev') throw new Error('This workflow only packages the dev environment');
+  if (!['dev', 'hml'].includes(environment)) {
+    throw new Error('This workflow currently packages only dev and hml environments');
+  }
   if (!SOURCE_SHA.test(sourceSha)) throw new Error('Source SHA must be a full lowercase Git SHA');
   const input = path.resolve(inputDirectory);
   const output = path.resolve(artifactDirectory);
@@ -143,7 +145,7 @@ function packageNativeShellRelease(inputDirectory, artifactDirectory, sourceSha,
 if (require.main === module) {
   const [input, output, sourceSha, environment = 'dev'] = process.argv.slice(2);
   if (!input || !output || !sourceSha) {
-    throw new Error('Usage: node scripts/package-native-shell-release.cjs <native-browser-dir> <artifact-dir> <source-sha> [dev]');
+    throw new Error('Usage: node scripts/package-native-shell-release.cjs <native-browser-dir> <artifact-dir> <source-sha> [dev|hml]');
   }
   const plan = packageNativeShellRelease(input, output, sourceSha, environment);
   console.log(JSON.stringify({ releaseIndex: plan.releaseIndex, files: plan.files.length, packageSha256: plan.packageSha256 }));
