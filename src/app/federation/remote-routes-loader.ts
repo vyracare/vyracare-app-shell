@@ -1,3 +1,4 @@
+import { InjectionToken } from '@angular/core';
 import { Routes } from '@angular/router';
 import type { NativeFederationResult } from '@angular-architects/native-federation';
 import { ErrorComponent } from '../pages/error/error.component';
@@ -14,7 +15,8 @@ export interface FederatedRemoteRouteConfig extends NativeReleaseConfig {
   legacyRemoteEntry: string;
 }
 
-export type LegacyRemoteRoutesLoader = () => Promise<FederatedRoutesModule>;
+export type LegacyRemoteRoutesLoader = (legacyRemoteEntry: string) => Promise<FederatedRoutesModule>;
+export const LEGACY_REMOTE_ROUTES_LOADER = new InjectionToken<LegacyRemoteRoutesLoader>('legacy-remote-routes-loader');
 export type NativeReleaseResolver = (config: NativeReleaseConfig) => Promise<string | null>;
 
 /**
@@ -24,13 +26,14 @@ export type NativeReleaseResolver = (config: NativeReleaseConfig) => Promise<str
 export async function loadFederatedRoutes(
   config: FederatedRemoteRouteConfig,
   runtime: NativeFederationResult | null,
-  loadLegacy: LegacyRemoteRoutesLoader,
+  loadLegacy: LegacyRemoteRoutesLoader | null,
   resolveRelease: NativeReleaseResolver = resolveNativeRelease
 ): Promise<Routes> {
   try {
     let remote: FederatedRoutesModule;
     if (!runtime) {
-      remote = await loadLegacy();
+      if (!loadLegacy) throw new Error(`${config.label}: legacy remote loader unavailable`);
+      remote = await loadLegacy(config.legacyRemoteEntry);
     } else {
       const entry = await resolveRelease(config);
       if (!entry) throw new Error(`${config.label}: Native release unavailable`);
