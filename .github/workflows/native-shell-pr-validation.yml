@@ -1,0 +1,26 @@
+name: Native shell PR validation
+
+on:
+  pull_request:
+    branches:
+      - develop
+
+permissions:
+  contents: read
+
+jobs:
+  static-pr:
+    name: Static source, configuration, and packaging checks (no private packages)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        with:
+          node-version: 26.15.1
+      - name: Validate Native and Webpack source configuration
+        run: node scripts/validate-native-shell-pr-static.cjs
+      - name: Test versioned Native artifact packaging
+        run: node --test scripts/package-native-shell-release.test.cjs
