@@ -78,6 +78,8 @@ check(
 );
 
 const appRoutes = read('src/app/app.routes.ts');
+const legacyBootstrap = read('src/bootstrap.ts');
+const nativeEntrypoint = read('src/main.native.ts');
 const routeLoader = read('src/app/federation/remote-routes-loader.ts');
 const releaseResolver = read('src/app/federation/release-resolver.ts');
 const routeLoaderSpec = read('src/app/federation/remote-routes-loader.spec.ts');
@@ -93,13 +95,18 @@ const remoteNames = [
 for (const remoteName of remoteNames) {
   check(appRoutes.includes(`name: '${remoteName}'`), `Missing remote route: ${remoteName}`);
 }
-check(appRoutes.includes("exposedModule: './Routes'"), 'Webpack fallback must expose ./Routes');
+check(!appRoutes.includes("@angular-architects/module-federation"), 'Route configuration must not pull the legacy Federation runtime into Native builds');
+check(appRoutes.includes('inject(LEGACY_REMOTE_ROUTES_LOADER, { optional: true })'), 'Legacy route loader must be injected only when provided');
+check(legacyBootstrap.includes("from '@angular-architects/module-federation'"), 'Webpack bootstrap must own the legacy Federation import');
+check(legacyBootstrap.includes("exposedModule: './Routes'"), 'Webpack fallback must expose ./Routes');
+check(!nativeEntrypoint.includes("@angular-architects/module-federation'"), 'Native entrypoint must not import the Webpack Federation runtime');
 check(appRoutes.includes('canMatch: [AuthMatchGuard, FinanceMatchGuard]'), 'Finance canMatch guards changed');
 check(appRoutes.includes('canActivate: [AuthGuard, FinanceGuard]'), 'Finance activation guards changed');
 check(appRoutes.includes('loadRemoteRoutes({'), 'Remote route helper is not used by the routes');
 
 check(routeLoader.includes('if (!runtime)'), 'Webpack path must be selected when Native runtime is absent');
-check(routeLoader.includes('remote = await loadLegacy()'), 'Webpack fallback loader is missing');
+check(routeLoader.includes('remote = await loadLegacy(config.legacyRemoteEntry)'), 'Webpack fallback loader is missing');
+check(routeLoader.includes('if (!loadLegacy)'), 'Missing legacy loader must fail closed with the remote error route');
 check(routeLoader.includes('await resolveRelease(config)'), 'Native path must resolve the release pointer');
 check(routeLoader.includes("'./Routes'"), 'Native path must load ./Routes');
 check(routeLoader.includes("{ path: '**', component: ErrorComponent }"), 'Remote failure route is missing');

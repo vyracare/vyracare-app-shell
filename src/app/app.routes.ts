@@ -12,7 +12,7 @@ import { SearchResultsComponent } from './pages/search-results/search-results.co
 import { CompanyOnboardingComponent } from './pages/company-onboarding/company-onboarding.component';
 import { NotificationsComponent } from './pages/notifications/notifications.component';
 import { ProfileComponent } from './pages/profile/profile.component';
-import { loadFederatedRoutes } from './federation/remote-routes-loader';
+import { LEGACY_REMOTE_ROUTES_LOADER, loadFederatedRoutes } from './federation/remote-routes-loader';
 import { NATIVE_FEDERATION } from './federation/native-runtime.token';
 
 function loadRemoteRoutes(remote: {
@@ -22,6 +22,7 @@ function loadRemoteRoutes(remote: {
   nativeRelease: typeof environment.nativeReleases.dashboard;
 }): Promise<Routes> {
   const runtime = inject(NATIVE_FEDERATION, { optional: true });
+  const legacyLoader = inject(LEGACY_REMOTE_ROUTES_LOADER, { optional: true });
   return loadFederatedRoutes(
     {
       ...remote.nativeRelease,
@@ -30,10 +31,7 @@ function loadRemoteRoutes(remote: {
       legacyRemoteEntry: remote.legacyEntry
     },
     runtime,
-    async () => {
-      const { loadRemoteModule } = await import('@angular-architects/module-federation');
-      return loadRemoteModule({ type: 'module', remoteEntry: remote.legacyEntry, exposedModule: './Routes' });
-    }
+    legacyLoader
   );
 }
 
