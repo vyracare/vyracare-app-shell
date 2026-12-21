@@ -169,8 +169,9 @@ jobs:
         run: |
           set -euo pipefail
           design_system_metadata="$(npm view @vyracare/design-system@dev version dist.integrity --json)"
-          design_system_version="$(node -e 'const value = JSON.parse(process.argv[1]); process.stdout.write(value.version || "")' "$design_system_metadata")"
-          design_system_integrity="$(node -e 'const value = JSON.parse(process.argv[1]); process.stdout.write(value.dist?.integrity || "")' "$design_system_metadata")"
+          design_system_dependency="$(node -e 'const { parseDesignSystemMetadata } = require("./experiments/native-federation/package-current-native-bundles.cjs"); process.stdout.write(JSON.stringify(parseDesignSystemMetadata(process.argv[1])))' "$design_system_metadata")"
+          design_system_version="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).version)' "$design_system_dependency")"
+          design_system_integrity="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).integrity)' "$design_system_dependency")"
           if [[ ! "$design_system_version" =~ -dev\.[0-9]+\.[0-9]+$ ]]; then
             echo "The CodeArtifact dev tag did not resolve to an immutable dev package version." >&2
             exit 1

@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 
-const { packageNativeBundles, validateBuildDependencies, validateSourceManifest, verifyPackage } = require('./package-current-native-bundles.cjs');
+const { packageNativeBundles, parseDesignSystemMetadata, validateBuildDependencies, validateSourceManifest, verifyPackage } = require('./package-current-native-bundles.cjs');
 
 const remotes = [
   ['dashboard', 'vyracare-app-dashboard-mfe', '1'],
@@ -79,6 +79,16 @@ test('validates exact Design System dev version and npm integrity metadata', () 
     '@vyracare/design-system': { version: '1.2.3-dev.456.7', integrity: 'sha512-aGVsbG8=' },
     extra: { version: '1.0.0', integrity: 'sha512-aGVsbG8=' },
   }), /Unexpected Native build dependency/);
+});
+
+test('parses npm view Design System metadata in flat, nested and single-record JSON forms', () => {
+  const flat = { version: '1.2.3-dev.456.7', 'dist.integrity': 'sha512-aGVsbG8=' };
+  const nested = { version: '1.2.3-dev.456.7', dist: { integrity: 'sha512-aGVsbG8=' } };
+  const expected = { version: '1.2.3-dev.456.7', integrity: 'sha512-aGVsbG8=' };
+  assert.deepEqual(parseDesignSystemMetadata(JSON.stringify(flat)), expected);
+  assert.deepEqual(parseDesignSystemMetadata(nested), expected);
+  assert.deepEqual(parseDesignSystemMetadata(JSON.stringify([flat])), expected);
+  assert.throws(() => parseDesignSystemMetadata(JSON.stringify({ version: '1.2.3-dev.456.7' })), /exact Design System dev version/);
 });
 
 test('places a flat remoteEntry.json build output under the native package root', async () => {
