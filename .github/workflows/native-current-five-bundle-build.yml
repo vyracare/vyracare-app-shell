@@ -161,23 +161,32 @@ jobs:
           unset token
 
       - name: Install packages without executing lifecycle scripts
+        id: install-packages
         env:
           NPM_CONFIG_USERCONFIG: ${{ steps.npm-auth.outputs.npmrc }}
           NPM_CONFIG_AUDIT: 'false'
           NPM_CONFIG_FUND: 'false'
         run: |
           set -euo pipefail
-          design_system_version="$(npm view @vyracare/design-system@dev version)"
+          design_system_metadata="$(npm view @vyracare/design-system@dev version dist.integrity --json)"
+          design_system_version="$(node -e 'const value = JSON.parse(process.argv[1]); process.stdout.write(value.version || "")' "$design_system_metadata")"
+          design_system_integrity="$(node -e 'const value = JSON.parse(process.argv[1]); process.stdout.write(value.dist?.integrity || "")' "$design_system_metadata")"
           if [[ ! "$design_system_version" =~ -dev\.[0-9]+\.[0-9]+$ ]]; then
             echo "The CodeArtifact dev tag did not resolve to an immutable dev package version." >&2
             exit 1
           fi
+          if [[ ! "$design_system_integrity" =~ ^sha(256|384|512)-[A-Za-z0-9+/]+={0,2}$ ]]; then
+            echo "The CodeArtifact dev package did not expose a supported npm integrity digest." >&2
+            exit 1
+          fi
+          echo "version=$design_system_version" >> "$GITHUB_OUTPUT"
+          echo "integrity=$design_system_integrity" >> "$GITHUB_OUTPUT"
 
           install_design_system_dev() {
             local target="$1"
             (
               cd "$target"
-              npm install --ignore-scripts --no-save --package-lock=false --legacy-peer-deps @vyracare/design-system@dev
+              npm install --ignore-scripts --no-save --package-lock=false --legacy-peer-deps "@vyracare/design-system@$design_system_version"
               installed_version="$(node -p "require('./node_modules/@vyracare/design-system/package.json').version")"
               test "$installed_version" = "$design_system_version"
               echo "Using @vyracare/design-system@$installed_version in $target"
@@ -235,13 +244,18 @@ jobs:
         id: package-bundles
         env:
           SOURCE_HEADS_JSON: ${{ needs.capture-current-source-heads.outputs.manifest }}
+          DESIGN_SYSTEM_VERSION: ${{ steps.install-packages.outputs.version }}
+          DESIGN_SYSTEM_INTEGRITY: ${{ steps.install-packages.outputs.integrity }}
         run: |
           set -euo pipefail
           printf '%s' "$SOURCE_HEADS_JSON" > "$RUNNER_TEMP/native-source-heads.json"
+          node -e 'const fs = require("node:fs"); fs.writeFileSync(process.argv[1], `${JSON.stringify({"@vyracare/design-system": {version: process.env.DESIGN_SYSTEM_VERSION, integrity: process.env.DESIGN_SYSTEM_INTEGRITY}}, null, 2)}\n`)' \
+            "$RUNNER_TEMP/native-build-dependencies.json"
           node experiments/native-federation/package-current-native-bundles.cjs \
             "$GITHUB_WORKSPACE/native-current-sources" \
             "$RUNNER_TEMP/native-current-packages" \
-            "$RUNNER_TEMP/native-source-heads.json" | tee "$RUNNER_TEMP/native-package-summary.json"
+            "$RUNNER_TEMP/native-source-heads.json" \
+            "$RUNNER_TEMP/native-build-dependencies.json" | tee "$RUNNER_TEMP/native-package-summary.json"
           {
             echo '### Detected build outputs'
             echo

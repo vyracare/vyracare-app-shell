@@ -14,6 +14,7 @@ const REMOTES = Object.freeze({
 });
 const SHA_PATTERN = /^[0-9a-f]{40}$/i;
 const DIGEST_PATTERN = /^[0-9a-f]{64}$/i;
+const NPM_INTEGRITY_PATTERN = /^sha(?:256|384|512)-[A-Za-z0-9+/]+={0,2}$/;
 
 async function walkFiles(root) {
   const files = [];
@@ -85,11 +86,27 @@ async function digestFiles(root) {
   return hashes;
 }
 
+function validateBuildDependencies(buildDependencies) {
+  if (buildDependencies == null) return undefined;
+  if (!buildDependencies || typeof buildDependencies !== 'object' || Array.isArray(buildDependencies)) {
+    throw new Error('Invalid Native build-dependency metadata.');
+  }
+  const designSystem = buildDependencies['@vyracare/design-system'];
+  if (!designSystem || typeof designSystem !== 'object' || Array.isArray(designSystem)
+    || typeof designSystem.version !== 'string' || !/^\d+\.\d+\.\d+-dev\.\d+\.\d+$/.test(designSystem.version)
+    || typeof designSystem.integrity !== 'string' || !NPM_INTEGRITY_PATTERN.test(designSystem.integrity)) {
+    throw new Error('Native build provenance requires an exact Design System dev version and npm integrity digest.');
+  }
+  if (Object.keys(buildDependencies).length !== 1) throw new Error('Unexpected Native build dependency metadata.');
+  return { '@vyracare/design-system': { version: designSystem.version, integrity: designSystem.integrity } };
+}
+
 async function verifyPackage(packageRoot, expected) {
   const manifest = JSON.parse(await fs.readFile(path.join(packageRoot, 'artifact-provenance.json'), 'utf8'));
   if (manifest.schemaVersion !== 1 || manifest.repository !== expected.repository || manifest.commit !== expected.commit || manifest.environment !== 'dev' || manifest.buildTarget !== 'build:native:dev') {
     throw new Error(`Native provenance mismatch for ${expected.name}.`);
   }
+  if (manifest.buildDependencies != null) validateBuildDependencies(manifest.buildDependencies);
   const files = await walkFiles(packageRoot);
   const actual = files
     .map((file) => path.relative(packageRoot, file).split(path.sep).join('/'))
@@ -109,6 +126,7 @@ async function verifyPackage(packageRoot, expected) {
 
 async function packageNativeBundles(sourceRoot, outputRoot, sourceManifest, options = {}) {
   const sourceEntries = validateSourceManifest(sourceManifest);
+  const buildDependencies = validateBuildDependencies(options.buildDependencies);
   const resolvedSourceRoot = path.resolve(sourceRoot);
   const resolvedOutputRoot = path.resolve(outputRoot);
   if (resolvedSourceRoot === resolvedOutputRoot || resolvedOutputRoot.startsWith(`${resolvedSourceRoot}${path.sep}`)) {
@@ -141,6 +159,7 @@ async function packageNativeBundles(sourceRoot, outputRoot, sourceManifest, opti
       ref: source.ref,
       environment: 'dev',
       buildTarget: 'build:native:dev',
+      ...(buildDependencies ? { buildDependencies } : {}),
       generatedAt: (options.now || (() => new Date()))().toISOString(),
       sha256: await digestFiles(packageRoot),
     };
@@ -162,11 +181,12 @@ async function packageNativeBundles(sourceRoot, outputRoot, sourceManifest, opti
 }
 
 async function main() {
-  if (process.argv.length !== 5) {
-    throw new Error('Usage: package-current-native-bundles.cjs <checked-out-remotes-root> <output-directory> <source-heads.json>');
+  if (process.argv.length !== 5 && process.argv.length !== 6) {
+    throw new Error('Usage: package-current-native-bundles.cjs <checked-out-remotes-root> <output-directory> <source-heads.json> [build-dependencies.json]');
   }
   const sourceManifest = JSON.parse(await fs.readFile(process.argv[4], 'utf8'));
-  const summary = await packageNativeBundles(process.argv[2], process.argv[3], sourceManifest);
+  const buildDependencies = process.argv[5] ? JSON.parse(await fs.readFile(process.argv[5], 'utf8')) : undefined;
+  const summary = await packageNativeBundles(process.argv[2], process.argv[3], sourceManifest, { buildDependencies });
   process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
 }
 
@@ -177,4 +197,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { packageNativeBundles, validateSourceManifest, verifyPackage };
+module.exports = { packageNativeBundles, validateBuildDependencies, validateSourceManifest, verifyPackage };

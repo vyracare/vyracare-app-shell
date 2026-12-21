@@ -4,7 +4,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 
-const { packageNativeBundles, validateSourceManifest, verifyPackage } = require('./package-current-native-bundles.cjs');
+const { packageNativeBundles, validateBuildDependencies, validateSourceManifest, verifyPackage } = require('./package-current-native-bundles.cjs');
 
 const remotes = [
   ['dashboard', 'vyracare-app-dashboard-mfe', '1'],
@@ -48,15 +48,37 @@ async function withFixture(action) {
 }
 
 test('packages exactly the five native outputs with commit provenance and verified file hashes', async () => {
+  const buildDependencies = {
+    '@vyracare/design-system': { version: '1.2.3-dev.456.7', integrity: 'sha512-aGVsbG8=' },
+  };
   await withFixture(async ({ sources, output, manifestPath }) => {
     const result = await packageNativeBundles(sources, output, JSON.parse(await fs.readFile(manifestPath, 'utf8')), {
       now: () => new Date('2026-12-15T12:00:00.000Z'),
+      buildDependencies,
     });
     assert.equal(result.length, 5);
     assert.deepEqual(result.map(({ name }) => name), remotes.map(([name]) => name));
-    assert.equal(JSON.parse(await fs.readFile(path.join(output, 'dashboard', 'artifact-provenance.json'), 'utf8')).commit, '1'.repeat(40));
+    const provenance = JSON.parse(await fs.readFile(path.join(output, 'dashboard', 'artifact-provenance.json'), 'utf8'));
+    assert.equal(provenance.commit, '1'.repeat(40));
+    assert.deepEqual(provenance.buildDependencies, buildDependencies);
     assert.deepEqual(JSON.parse(await fs.readFile(path.join(output, 'source-heads.json'), 'utf8')), sourceManifest);
   });
+});
+
+test('validates exact Design System dev version and npm integrity metadata', () => {
+  assert.deepEqual(validateBuildDependencies({
+    '@vyracare/design-system': { version: '1.2.3-dev.456.7', integrity: 'sha512-aGVsbG8=' },
+  }), { '@vyracare/design-system': { version: '1.2.3-dev.456.7', integrity: 'sha512-aGVsbG8=' } });
+  assert.throws(() => validateBuildDependencies({
+    '@vyracare/design-system': { version: 'dev', integrity: 'sha512-aGVsbG8=' },
+  }), /exact Design System dev version/);
+  assert.throws(() => validateBuildDependencies({
+    '@vyracare/design-system': { version: '1.2.3-dev.456.7', integrity: 'mutable' },
+  }), /exact Design System dev version/);
+  assert.throws(() => validateBuildDependencies({
+    '@vyracare/design-system': { version: '1.2.3-dev.456.7', integrity: 'sha512-aGVsbG8=' },
+    extra: { version: '1.0.0', integrity: 'sha512-aGVsbG8=' },
+  }), /Unexpected Native build dependency/);
 });
 
 test('places a flat remoteEntry.json build output under the native package root', async () => {
