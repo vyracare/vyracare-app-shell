@@ -101,6 +101,19 @@ function validateBuildDependencies(buildDependencies) {
   return { '@vyracare/design-system': { version: designSystem.version, integrity: designSystem.integrity } };
 }
 
+function parseDesignSystemMetadata(metadata) {
+  const parsed = typeof metadata === 'string' ? JSON.parse(metadata) : metadata;
+  const record = Array.isArray(parsed) && parsed.length === 1 ? parsed[0] : parsed;
+  if (!record || typeof record !== 'object' || Array.isArray(record)) {
+    throw new Error('Invalid npm metadata for the Design System package.');
+  }
+  const integrity = record.dist?.integrity ?? record['dist.integrity'];
+  const validated = validateBuildDependencies({
+    '@vyracare/design-system': { version: record.version, integrity },
+  });
+  return validated['@vyracare/design-system'];
+}
+
 async function verifyPackage(packageRoot, expected) {
   const manifest = JSON.parse(await fs.readFile(path.join(packageRoot, 'artifact-provenance.json'), 'utf8'));
   if (manifest.schemaVersion !== 1 || manifest.repository !== expected.repository || manifest.commit !== expected.commit || manifest.environment !== 'dev' || manifest.buildTarget !== 'build:native:dev') {
@@ -197,4 +210,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { packageNativeBundles, validateBuildDependencies, validateSourceManifest, verifyPackage };
+module.exports = { packageNativeBundles, parseDesignSystemMetadata, validateBuildDependencies, validateSourceManifest, verifyPackage };
