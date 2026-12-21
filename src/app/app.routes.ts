@@ -1,6 +1,5 @@
 import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
-import { loadRemoteModule } from '@angular-architects/module-federation';
 import { AuthGuard, AuthMatchGuard } from './guards/auth.guard';
 import { FinanceGuard, FinanceMatchGuard } from './guards/finance.guard';
 import { TenantContextGuard } from './guards/tenant-context.guard';
@@ -31,7 +30,10 @@ function loadRemoteRoutes(remote: {
       legacyRemoteEntry: remote.legacyEntry
     },
     runtime,
-    () => loadRemoteModule({ type: 'module', remoteEntry: remote.legacyEntry, exposedModule: './Routes' })
+    async () => {
+      const { loadRemoteModule } = await import('@angular-architects/module-federation');
+      return loadRemoteModule({ type: 'module', remoteEntry: remote.legacyEntry, exposedModule: './Routes' });
+    }
   );
 }
 
