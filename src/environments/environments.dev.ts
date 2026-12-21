@@ -6,7 +6,7 @@ export const environment = {
   proceedingsRemoteEntry: 'https://d2k3jf7r93hruy.cloudfront.net/remoteEntry.js',
   financeRemoteEntry: 'https://d3o6c5c7jpe5f0.cloudfront.net/remoteEntry.js',
   nativeReleases: {
-    dashboard: { pointerUrl: 'https://d2pa8v44197z59.cloudfront.net/pointers/dev/current.json', allowedOrigin: 'https://d2pa8v44197z59.cloudfront.net', environment: 'dev' as const, allowInsecureLocalhost: false, fallbackEntry: '' },
+    dashboard: { pointerUrl: 'https://d2pa8v44197z59.cloudfront.net/pointers/dev/current.json', allowedOrigin: 'https://d2pa8v44197z59.cloudfront.net', environment: 'dev' as const, allowInsecureLocalhost: false, fallbackEntry: '', timeoutMs: 15000 },
     user: { pointerUrl: 'https://d2710smrq75ddz.cloudfront.net/pointers/dev/current.json', allowedOrigin: 'https://d2710smrq75ddz.cloudfront.net', environment: 'dev' as const, allowInsecureLocalhost: false, fallbackEntry: '' },
     profile: { pointerUrl: 'https://d1lpmzrhig7ps0.cloudfront.net/pointers/dev/current.json', allowedOrigin: 'https://d1lpmzrhig7ps0.cloudfront.net', environment: 'dev' as const, allowInsecureLocalhost: false, fallbackEntry: '' },
     proceedings: { pointerUrl: 'https://ditp5s2gar1bq.cloudfront.net/pointers/dev/current.json', allowedOrigin: 'https://ditp5s2gar1bq.cloudfront.net', environment: 'dev' as const, allowInsecureLocalhost: false, fallbackEntry: '' },
