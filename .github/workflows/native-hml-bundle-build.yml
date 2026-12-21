@@ -18,31 +18,31 @@ jobs:
       matrix:
         include:
           - name: dashboard
-            ref: 0be1cff5b93404a8f296fb64686ae421e8ce6113
+            ref: 8c156422d77f9db83ebf00aff1b8854f767b592a
             native-target: build
             native-output: dist/vyracare-app-dashboard-mfe/browser
             webpack-target: build-webpack
             webpack-output: dist/webpack-dashboard
           - name: user
-            ref: 99112c90a2d231d5a9b8a262c7df4485b0dca050
+            ref: abb0fce539021a736d2a624925d53727e7752f51
             native-target: build-native
             native-output: dist/native-user/browser
             webpack-target: build
             webpack-output: dist/vyracare-app-user-mfe
           - name: profile
-            ref: 29bcd7dd3d6c9d2e0104ae3d1818443f0d0090e0
+            ref: e789e3286b3af198ee5ee82ec07c1065ca31ef4f
             native-target: build-native
             native-output: dist/native-profile/browser
             webpack-target: build
             webpack-output: dist/vyracare-app-profile-mfe
           - name: proceedings
-            ref: a1b904ad33102ace4e6723bca7db29199830b583
+            ref: 33cc00684ea43b035d7a00bfd59b5f550a708d7b
             native-target: build-native
             native-output: dist/native-proceedings/browser
             webpack-target: build
             webpack-output: dist/vyracare-app-proceedings-mfe
           - name: finance
-            ref: f4e40cf06125332181aa2e6608e4cd2e93a89177
+            ref: 1e9acf6e4db2120fd79c7ac960b34625e988aaed
             native-target: build-native
             native-output: dist/native-finance/browser
             webpack-target: build
