@@ -104,6 +104,16 @@ check(appRoutes.includes('inject(LEGACY_REMOTE_ROUTES_LOADER, { optional: true }
 check(legacyBootstrap.includes("from '@angular-architects/module-federation'"), 'Webpack bootstrap must own the legacy Federation import');
 check(legacyBootstrap.includes("exposedModule: './Routes'"), 'Webpack fallback must expose ./Routes');
 check(!nativeEntrypoint.includes("@angular-architects/module-federation'"), 'Native entrypoint must not import the Webpack Federation runtime');
+check(
+  !nativeEntrypoint.includes("import { bootstrapNative } from './bootstrap.native'"),
+  'Native entrypoint must not statically load Angular bootstrap dependencies before installing the import map'
+);
+const federationInitIndex = nativeEntrypoint.indexOf('await initFederation({})');
+const nativeBootstrapIndex = nativeEntrypoint.indexOf("await import('./bootstrap.native')");
+check(
+  federationInitIndex >= 0 && nativeBootstrapIndex > federationInitIndex,
+  'Native bootstrap must be dynamically loaded only after initFederation installs the shared import map'
+);
 check(appRoutes.includes('canMatch: [AuthMatchGuard, FinanceMatchGuard]'), 'Finance canMatch guards changed');
 check(appRoutes.includes('canActivate: [AuthGuard, FinanceGuard]'), 'Finance activation guards changed');
 check(appRoutes.includes('loadRemoteRoutes({'), 'Remote route helper is not used by the routes');
