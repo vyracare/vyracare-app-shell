@@ -1,8 +1,8 @@
 import { initFederation } from '@angular-architects/native-federation';
-import { bootstrapNative } from './bootstrap.native';
 
 async function start(): Promise<void> {
   const runtime = await initFederation({});
+  const { bootstrapNative } = await import('./bootstrap.native');
   await bootstrapNative(runtime);
 }
 
