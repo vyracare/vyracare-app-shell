@@ -15,16 +15,16 @@ const targets = project.architect ?? project.targets;
 
 check(packageJson.engines.node === '>=26.15.1 <27', 'Node engine range changed unexpectedly');
 check(
-  packageJson.scripts['build:native:dev'] === 'ng run vyracare-app-shell:build-native:dev',
-  'Native dev build script must point to the additive target'
+  packageJson.scripts['build:native:dev'] === 'ng build --configuration dev',
+  'Native dev build script must use the default Native target'
 );
 check(
-  packageJson.scripts['build:native:hml'] === 'ng run vyracare-app-shell:build-native:hml',
-  'Native HML build script must point to the additive target'
+  packageJson.scripts['build:native:hml'] === 'ng build --configuration hml',
+  'Native HML build script must use the default Native target'
 );
 check(
-  packageJson.scripts['build:native:production'] === 'ng run vyracare-app-shell:build-native:production',
-  'Native production build script must point to the additive target'
+  packageJson.scripts['build:native:production'] === 'ng build --configuration production',
+  'Native production build script must use the default Native target'
 );
 check(
   packageLock.packages[''].devDependencies['@angular-architects/native-federation'] ===
@@ -38,10 +38,14 @@ check(
   'Design system lock must resolve to 2.2.1'
 );
 
-check(targets.build.options.main === 'src/main.ts', 'Default Webpack build entry changed');
 check(
-  targets.build.builder === '@angular-builders/custom-webpack:browser',
-  'Default build must remain on the current Webpack builder'
+  targets.build.builder === '@angular-architects/native-federation:build',
+  'Default build must use Native Federation to prevent the shared CD replacing the Native shell'
+);
+check(
+  targets['build-webpack'].builder === '@angular-builders/custom-webpack:browser' &&
+    targets['build-webpack'].options.main === 'src/main.ts',
+  'Legacy Webpack build must remain available only under its explicit target'
 );
 check(
   targets['application-native'].options.browser === 'src/main.native.ts',
@@ -52,19 +56,19 @@ check(
   'Native build must stay in its isolated output directory'
 );
 check(
-  targets['build-native'].configurations.dev.target ===
+  targets.build.configurations.dev.target ===
     'vyracare-app-shell:application-native:dev',
-  'Native dev target must reference the separate Native application target'
+  'Default Native dev target must reference the Native application target'
 );
 check(
-  targets['build-native'].configurations.hml.target ===
+  targets.build.configurations.hml.target ===
     'vyracare-app-shell:application-native:hml',
-  'Native HML target must reference the separate Native application target'
+  'Default Native HML target must reference the Native application target'
 );
 check(
-  targets['build-native'].configurations.production.target ===
+  targets.build.configurations.production.target ===
     'vyracare-app-shell:application-native:production',
-  'Native production target must reference the separate Native application target'
+  'Default Native production target must reference the Native application target'
 );
 check(
   targets['application-native'].configurations.hml.fileReplacements.some(replacement =>
