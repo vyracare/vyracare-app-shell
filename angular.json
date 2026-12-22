@@ -14,7 +14,7 @@
       "sourceRoot": "src",
       "prefix": "app",
       "architect": {
-        "build": {
+        "build-webpack": {
           "builder": "@angular-builders/custom-webpack:browser",
           "options": {
             "tsConfig": "tsconfig.app.json",
@@ -124,14 +124,14 @@
           },
           "defaultConfiguration": "production"
         },
-        "serve": {
+        "serve-webpack": {
           "builder": "@angular-builders/custom-webpack:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "vyracare-app-shell:build:production"
+              "buildTarget": "vyracare-app-shell:build-webpack:production"
             },
             "development": {
-              "buildTarget": "vyracare-app-shell:build:development"
+              "buildTarget": "vyracare-app-shell:build-webpack:development"
             }
           },
           "defaultConfiguration": "development",
@@ -140,7 +140,7 @@
             "publicHost": "http://localhost:4200"
           }
         },
-        "build-native": {
+        "build": {
           "builder": "@angular-architects/native-federation:build",
           "options": {
             "cacheExternalArtifacts": true,
@@ -163,7 +163,7 @@
           },
           "defaultConfiguration": "dev"
         },
-        "serve-native": {
+        "serve": {
           "builder": "@angular-architects/native-federation:build",
           "options": {
             "target": "vyracare-app-shell:serve-native-original:development",
@@ -284,7 +284,7 @@
           },
           "defaultConfiguration": "development",
           "options": {
-            "port": 4300
+            "port": 4200
           }
         },
         "extract-i18n": {

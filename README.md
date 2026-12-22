@@ -131,6 +131,8 @@ npm test
 npm run watch
 ```
 
+`npm start` e `npm run build` usam Native Federation, que tambem e o builder esperado pela esteira compartilhada. Para abrir ou gerar o build legado explicitamente, use `npm run start:webpack` e `npm run build:webpack`.
+
 Script adicional:
 
 ```bash
@@ -160,11 +162,11 @@ O deploy de producao depende de:
 
 ## Integracao com novos MFEs
 
-Quando um novo MFE precisar ser incorporado ao shell, o fluxo esperado e:
+Quando um novo MFE precisar ser incorporado ao shell, o fluxo Native esperado e:
 
-1. publicar o novo `remoteEntry.js`
-2. adicionar a nova propriedade no `environment`
-3. mapear a nova rota em `app.routes.ts`
+1. publicar o release imutavel e o ponteiro do ambiente com o manifesto Native Federation
+2. configurar a URL do ponteiro e o ambiente em `src/environments`
+3. mapear a exposicao `./Routes` em `app.routes.ts`
 4. incluir o item correspondente na navegacao do wrapper, se necessario
 
 No fluxo mais recente do template Angular, a propria esteira do MFE pode atualizar automaticamente o `remoteEntry` no shell consumidor quando o repositorio do orquestrador estiver configurado.
