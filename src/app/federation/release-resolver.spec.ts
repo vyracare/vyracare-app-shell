@@ -7,7 +7,7 @@ const originalFetch = globalThis.fetch;
 function respond(value: unknown, contentType = 'application/json', ok = true): void {
   globalThis.fetch = jest.fn().mockResolvedValue({ ok, headers: { get: () => contentType }, text: async () => typeof value === 'string' ? value : JSON.stringify(value) } as unknown as Response);
 }
-afterEach(() => { globalThis.fetch = originalFetch; });
+afterEach(() => { globalThis.fetch = originalFetch; jest.useRealTimers(); });
 
 describe('resolveNativeRelease', () => {
   it('uses an explicitly configured static entry when the pointer is disabled', async () => {
@@ -18,6 +18,21 @@ describe('resolveNativeRelease', () => {
     respond({ nativeEntry: entry });
     expect(await resolveNativeRelease(base)).toBe(entry);
     expect(globalThis.fetch).toHaveBeenCalledWith(`${origin}/pointers/dev/current.json`, expect.objectContaining({ cache: 'no-store', credentials: 'omit', redirect: 'error' }));
+  });
+  it('allows a slow initial pointer response during a mobile cold start', async () => {
+    jest.useFakeTimers();
+    globalThis.fetch = jest.fn().mockImplementation(() => new Promise(resolve => {
+      setTimeout(() => resolve({
+        ok: true,
+        headers: { get: () => 'application/json' },
+        text: async () => JSON.stringify({ nativeEntry: entry })
+      } as unknown as Response), 6000);
+    }));
+
+    const pending = resolveNativeRelease(base);
+    const expected = expect(pending).resolves.toBe(entry);
+    await jest.advanceTimersByTimeAsync(6000);
+    await expected;
   });
   it.each([
     entry.replace(origin, 'https://other.example.invalid'),
