@@ -20,7 +20,7 @@ export async function resolveNativeRelease(config: NativeReleaseConfig): Promise
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => { controller.abort(); reject(new Error('Tempo limite da referencia esgotado')); }, config.timeoutMs ?? 5000);
+      timer = setTimeout(() => { controller.abort(); reject(new Error('Tempo limite da referencia esgotado')); }, config.timeoutMs ?? 15000);
     });
     const load = (async () => {
       const response = await fetch(pointer.href, { cache: 'no-store', credentials: 'omit', redirect: 'error', signal: controller.signal });
