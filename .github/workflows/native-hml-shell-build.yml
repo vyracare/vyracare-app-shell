@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - native-five-route-loader-20261220
+      - 'release/v*'
+  workflow_dispatch:
 
 permissions:
   contents: read
