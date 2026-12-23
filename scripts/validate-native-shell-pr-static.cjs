@@ -178,7 +178,8 @@ check(!prWorkflow.includes('push:'), 'PR workflow must not duplicate the trusted
 check(!/AWS_ROLE_ARN|CodeArtifact|npm ci|npm test/.test(prWorkflow), 'PR job must not use AWS or private package credentials');
 check(prWorkflow.includes('node --test scripts/package-native-shell-release.test.cjs'), 'PR workflow must run package-script tests');
 check(buildWorkflow.includes('name: Native dev shell versioned build'), 'Trusted workflow name is missing');
-check(buildWorkflow.includes('native-five-route-loader-20261220'), 'Trusted build must be limited to its candidate branch');
+check(buildWorkflow.includes('native-five-route-loader-20261220') && buildWorkflow.includes("'release/v*'"), 'Trusted build must allow the candidate and IAM-trusted release branches');
+check(buildWorkflow.includes('workflow_dispatch:'), 'Dev release artifact must be manually buildable');
 check(!buildWorkflow.includes('pull_request:'), 'Private dependencies must not be fetched by pull requests');
 check(buildWorkflow.includes('role-to-assume: ${{ secrets.AWS_ROLE_ARN }}'), 'Trusted push job role input is missing');
 check(buildWorkflow.includes('npm ci --legacy-peer-deps'), 'Trusted push job must install the locked dependency set');
@@ -190,7 +191,8 @@ check(buildWorkflow.includes('actions/upload-artifact@ea165f8d65b6e75b540449e92b
 check(buildWorkflow.includes('name: mobile-shell-dist') && buildWorkflow.includes('path: dist/native/vyracare-app-shell/browser/'), 'Dev Native bundle must be available to the manual mobile OTA workflow');
 check(!/aws s3|cloudfront|native-shell-dispatch/i.test(buildWorkflow), 'Trusted build must not deploy or dispatch a release');
 check(hmlBuildWorkflow.includes('name: Native HML shell versioned build'), 'HML workflow name is missing');
-check(hmlBuildWorkflow.includes('native-five-route-loader-20261220'), 'HML trusted build must use the authorized branch');
+check(hmlBuildWorkflow.includes('native-five-route-loader-20261220') && hmlBuildWorkflow.includes("'release/v*'"), 'HML trusted build must allow the candidate and IAM-trusted release branches');
+check(hmlBuildWorkflow.includes('workflow_dispatch:'), 'HML release artifact must be manually buildable');
 check(!hmlBuildWorkflow.includes('pull_request:'), 'Private HML dependencies must not be fetched by pull requests');
 check(hmlBuildWorkflow.includes('role-to-assume: ${{ secrets.AWS_ROLE_ARN }}'), 'HML trusted build role input is missing');
 check(hmlBuildWorkflow.includes('npm run build:native:hml'), 'Trusted HML build must compile the HML target');
@@ -200,7 +202,8 @@ check(hmlBuildWorkflow.includes('native-hml-versioned-web-${{ github.sha }}'), '
 check(hmlBuildWorkflow.includes('name: mobile-shell-dist') && hmlBuildWorkflow.includes('path: dist/native/vyracare-app-shell/browser/'), 'HML Native bundle must be available to the manual mobile OTA workflow');
 check(!/aws s3|cloudfront|native-shell-dispatch/i.test(hmlBuildWorkflow), 'Trusted HML build must not deploy or dispatch a release');
 check(productionBuildWorkflow.includes('name: Native production shell versioned build'), 'Production workflow name is missing');
-check(productionBuildWorkflow.includes('native-five-route-loader-20261220'), 'Production trusted build must use the authorized branch');
+check(productionBuildWorkflow.includes('native-five-route-loader-20261220') && productionBuildWorkflow.includes("'release/v*'"), 'Production trusted build must allow the candidate and IAM-trusted release branches');
+check(productionBuildWorkflow.includes('workflow_dispatch:'), 'Production release artifact must be manually buildable');
 check(!productionBuildWorkflow.includes('pull_request:'), 'Private production dependencies must not be fetched by pull requests');
 check(productionBuildWorkflow.includes('role-to-assume: ${{ secrets.AWS_ROLE_ARN }}'), 'Production build role input is missing');
 check(productionBuildWorkflow.includes('npm ci --legacy-peer-deps'), 'Production trusted build must install the locked dependency set');
