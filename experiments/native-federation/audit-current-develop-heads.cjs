@@ -15,9 +15,9 @@ const EXPECTED_REMOTES = [
 ];
 const SOURCE_REFS = Object.freeze({
   dashboard: 'develop',
-  user: 'develop',
-  profile: 'develop',
-  proceedings: 'develop',
+  user: 'main',
+  profile: 'main',
+  proceedings: 'main',
   finance: 'main',
 });
 
