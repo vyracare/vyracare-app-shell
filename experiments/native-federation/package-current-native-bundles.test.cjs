@@ -19,7 +19,7 @@ const sourceManifest = {
   packages: remotes.map(([name, repository, digit]) => ({
     name,
     repository,
-    ref: name === 'finance' ? 'main' : 'develop',
+    ref: name === 'dashboard' ? 'develop' : 'main',
     lockedCommit: `${digit.repeat(40)}`,
     sourceHead: `${digit.repeat(40)}`,
     matchesLockedCommit: false,
