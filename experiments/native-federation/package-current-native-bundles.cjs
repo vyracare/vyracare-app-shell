@@ -43,7 +43,7 @@ function validateSourceManifest(manifest) {
   }
   for (const [name, remote] of Object.entries(REMOTES)) {
     const entry = entries.get(name);
-    const expectedRef = name === 'finance' ? 'main' : 'develop';
+      const expectedRef = name === 'dashboard' ? 'develop' : 'main';
     if (entry.repository !== remote.repository || entry.ref !== expectedRef || !SHA_PATTERN.test(entry.sourceHead)) {
       throw new Error(`Invalid source-head entry for ${name}.`);
     }
