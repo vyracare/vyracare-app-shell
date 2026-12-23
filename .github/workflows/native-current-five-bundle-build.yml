@@ -287,7 +287,8 @@ jobs:
             test "$repository" = "$project"
             source="$GITHUB_WORKSPACE/native-current-sources/$project"
             test "$(git -C "$source" rev-parse HEAD)" = "$commit"
-            (cd "$source" && npx --no-install ng build --configuration dev)
+            (cd "$source" && npx --no-install ng run "$project:build-webpack:dev")
+            test -f "$source/dist/$project/index.html"
             node "$tools/package-dual.cjs" "$source/dist/$project" \
               "$RUNNER_TEMP/native-current-packages/$name/native" "$dual/$name" "$commit" dev
             node "$tools/verify-environment-bundle.cjs" "$dual/$name" "$source/src/environments/environments.dev.ts"
