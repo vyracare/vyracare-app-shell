@@ -36,6 +36,18 @@ test('records configured source refs and flags historical lock commits without f
   assert.equal(manifest.packages[0].status, 'current');
   assert.equal(manifest.packages[0].ref, 'develop');
   assert.equal(manifest.packages[0].sourceHead, commit('1'));
+  assert.deepEqual(
+    manifest.packages.slice(1).map(({ ref }) => ref),
+    ['main', 'main', 'main', 'main'],
+  );
+  for (const repository of [
+    'vyracare-app-user-mfe',
+    'vyracare-app-profile-mfe',
+    'vyracare-app-proceedings-mfe',
+    'vyracare-app-finance-mfe',
+  ]) {
+    assert.match(requests.find(({ url }) => url.includes(repository)).url, /heads\/main$/);
+  }
   assert.equal(manifest.packages[4].ref, 'main');
   assert.match(requests.find(({ url }) => url.includes('vyracare-app-finance-mfe')).url, /heads\/main$/);
   assert.ok(manifest.packages.slice(1).every(({ status }) => status === 'historical-pin'));
